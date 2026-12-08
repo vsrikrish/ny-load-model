@@ -1,0 +1,31 @@
+[project]
+name = "ny-load-model"
+version = "0.1.0"
+description = "Hourly New York load by NYISO zone from weather, with building electrification, for sienna_ny production-cost runs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+# Lower bounds only, as in genx-downscale: acorn-julia locks pandas 2.2 and sienna_ny requires pandas 3, and both
+# should be able to install this package.
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+parquet = ["pyarrow>=15"]         # reading and writing .parquet inputs
+
+[project.scripts]
+ny-load-model = "ny_load_model.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pyarrow>=15"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
