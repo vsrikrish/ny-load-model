@@ -107,7 +107,8 @@ def main(argv=None):
         paths = buildings.download_aggregates(args.stock, up, args.cache_dir)
         inc = buildings.read_increase(paths)
         m = SectorModel.fit(args.stock, up, inc, read_zonal_temperature(args.temperature),
-                            allocation.zone_shares(args.stock), seeds=tuple(range(args.seeds)))
+                            allocation.zone_target(args.stock, up), allocation.target_months(args.stock),
+                            seeds=tuple(range(args.seeds)))
         m.save(args.out)
         print(f"wrote {args.out}")
     elif args.command == "calibrate":
