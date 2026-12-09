@@ -1,7 +1,7 @@
 #!/bin/bash
 # Train the baseline and building networks on TGW zonal temperature, after scripts/hopper/prepare.sh.
-# Submit from the repository root on Hopper:
-#   sbatch scripts/hopper/train_tgw.sbatch
+# Submit from the repository root on Hopper, with the same temperature file:
+#   sbatch scripts/hopper/train_tgw.sbatch <zonal temperature CSV>
 #
 # Writes to models/tgw/ (OUT):
 #   temperature.parquet          acorn-julia's zonal temperature as a wide UTC table (A-K), 1980-2019
@@ -13,7 +13,7 @@
 #   holdout_<year>.txt           scores of a baseline trained without HOLDOUT (3 seeds, smoke_baseline.py),
 #                                on HOLDOUT's observed load
 #   check.csv, check.txt         annual TWh and peak MW of each network in every TGW weather year
-# Environment: TEMPERATURE (as in prepare.sh), SEEDS (training seeds per network, default 3), HOLDOUT (default 2016),
+# Environment: SEEDS (training seeds per network, default 3), HOLDOUT (default 2016),
 # YEARS (baseline training years, default 2002-2019), LOAD and OUT (default data/nyiso/load_2002_2019.parquet and
 # models/tgw).
 #SBATCH --job-name=ny-load-tgw
@@ -26,7 +26,7 @@
 #SBATCH --output=logs/%x_%j.out
 set -euo pipefail
 
-TEMPERATURE="${TEMPERATURE:-/home/shared/vs498_0001/david-acorn-julia-repo/data/climate/tgw/zonal_T2C_historical_1980_2019.csv}"
+TEMPERATURE="${1:?usage: sbatch scripts/hopper/train_tgw.sbatch <zonal temperature CSV>}"
 SEEDS="${SEEDS:-3}"
 HOLDOUT="${HOLDOUT:-2016}"
 YEARS="${YEARS:-2002-2019}"

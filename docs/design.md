@@ -214,9 +214,8 @@ temperatures. The building networks add 45.06 TWh in 2012 against 60.61 TWh in 2
    15-minute series (`timeseries_individual_buildings/by_state/upgrade=<n>/state=NY/`, about 3 MB a building), from
    which a target for each zone could be built and the zone added to the networks' inputs.
 5. Training on TGW. The released networks should be trained on acorn-julia's `zonal_T2C_historical_1980_2019.csv`
-   with NYISO load for 2002-2019; the tests above used airport temperatures. On Hopper the file is in
-   `/home/shared/vs498_0001/david-acorn-julia-repo/data/climate/tgw/`, with the eight future experiments, and
-   `scripts/hopper/prepare.sh` and `scripts/hopper/train_tgw.sbatch` train all four networks on it.
+   with NYISO load for 2002-2019; the tests above used airport temperatures. `scripts/hopper/prepare.sh` and
+   `scripts/hopper/train_tgw.sbatch` train all four networks on it on Hopper, given the file's path.
 6. Building networks on TGW temperatures. `train-buildings` has been run on the full NREL downloads with airport
    temperatures (2026-12-09; results in "Zone shares of the building load"), but not with TGW temperatures, so what
    upgrade 32 adds in the TGW weather years, such as 1983, is not yet known. The `calibrate` command has not been run.
