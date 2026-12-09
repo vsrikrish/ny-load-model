@@ -17,12 +17,42 @@ def test_baseline_participation_reproduces_test_run():
     assert np.allclose(ours["participation_factor"], ref["participation_factor"])
 
 
-@pytest.mark.parametrize("stock", ["resstock", "comstock"])
-def test_participation_sums_to_one_and_shares(stock):
-    p = allocation.sector_participation(stock)
+@pytest.mark.parametrize("stock,upgrade", [("resstock", None), ("comstock", None), ("comstock", 31)])
+def test_participation_sums_to_one_and_shares(stock, upgrade):
+    p = allocation.sector_participation(stock, upgrade)
     assert np.allclose(p.groupby("zone")["participation_factor"].sum(), 1.0)
-    s = allocation.zone_shares(stock)
-    assert list(s.index) == ZONES and np.isclose(s.sum(), 1.0) and (s >= 0).all()
+    assert sorted(p["zone"].unique()) == ZONES and (p["participation_factor"] > 0).all()
+    s = allocation.zone_shares(stock, upgrade)
+    assert list(s.index) == ZONES and np.isclose(s.sum(), 1.0) and (s > 0).all()
+    # the zone targets add up to the county table
+    county = allocation.county_increase(stock, upgrade)[allocation.TARGET_COLUMN[stock]]
+    assert np.isclose(allocation.zone_target(stock, upgrade).sum(), county.sum())
+
+
+def test_county_buses():
+    cb = allocation.county_buses()
+    assert cb["county"].nunique() == 62                               # every county in New York
+    assert np.allclose(cb.groupby("county")["weight"].sum(), 1.0)
+    split = cb.groupby("county")["zone"].nunique()
+    assert list(split[split > 1].index) == ["Westchester"]
+    assert set(cb.loc[cb["county"] == "Westchester", "zone"]) == {"H", "I"}
+    assert set(allocation.county_increase("resstock").index) <= set(cb["county"])
+
+
+def test_county_increase_matches_the_aggregates():
+    # New York totals of the shipped table against the NYISO hourly aggregates (TWh, 2018): ResStock upgrade 1
+    # 58.431; ComStock upgrade 32 2.385 (Jan, Feb and Dec: 2.481), upgrade 31 -1.521 (1.630)
+    assert np.isclose(allocation.county_increase("resstock", 1)["annual_mwh"].sum() / 1e6, 58.431, atol=1e-3)
+    c32, c31 = allocation.county_increase("comstock", 32), allocation.county_increase("comstock", 31)
+    assert np.isclose(c32["annual_mwh"].sum() / 1e6, 2.385, atol=1e-3)
+    assert np.isclose(c31["annual_mwh"].sum() / 1e6, -1.521, atol=1e-3)
+    assert np.isclose(c32["winter_mwh"].sum() / 1e6, 2.481, rtol=0.01)
+    assert np.isclose(c31["winter_mwh"].sum() / 1e6, 1.630, rtol=0.01)
+
+
+def test_unknown_package():
+    with pytest.raises(KeyError):
+        allocation.zone_shares("resstock", 99)
 
 
 def test_baseline_participation_sums_to_one():

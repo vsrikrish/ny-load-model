@@ -5,8 +5,10 @@ Terms used below:
 - TGW: the Thermodynamic Global Warming simulations of the IM3 project, the source of acorn-julia's zonal temperature.
 - EFS: NREL's Electrification Futures Study. GenX: the capacity-expansion model whose New York cases are built with
   PowerGenome, which takes demand from the EFS scenarios.
+- IPM regions: the regions of EPA's Integrated Planning Model, from which PowerGenome builds its model regions.
 - OEDI: NREL's Open Energy Data Initiative, which hosts the ResStock and ComStock data. NOAA ISD-Lite: hourly
   weather-station observations. Hopper: the lab's computing cluster.
+- HDD and CDD: heating and cooling degree days, a day's mean temperature below or above 18 °C.
 
 ## Decisions
 
@@ -26,6 +28,10 @@ Decisions Vivek made, with dates:
   of the overall system reliability to the electrification rate."
 - The changes to the baseline network below, and this repository, which sienna_ny includes as a submodule
   (2026-12-08). The EV model will follow when one is chosen (open item 1).
+- Zone shares of the building load from NREL's county results, replacing those of sienna_ny's `test_run` configs
+  (2026-12-09).
+- Zonal load from NYISO's measurements rather than GenX's (2026-12-09): "I'd rather stick with NYISO's measured load
+  data than GenX's." GenX's zonal demand follows population (see "Comparison with the GenX case's demand").
 
 The baseline network built from those decisions has:
 - inputs: hour and day of year (UTC); each zone's temperature and its mean over the previous 24 hours; day of week
@@ -53,19 +59,25 @@ with upgrade 31, as acorn-julia's default suggests, the lighting and envelope sa
 added load. What upgrade 32 adds in the same weather year has not been computed yet (open item 6).
 
 The levels' targets can be the EFS scenario's added annual energy for residential and commercial space heating and
-cooling, by zone. In the GenX case used with sienna_ny so far (NY_EnergyMasterPlan_v15, Current Policy, `Inputs_p3`,
-model year 2040), PowerGenome resolves the scenario to "High electrification, moderate technology advancement" and
-builds demand from 2012 load profiles, so the levels are calibrated in the 2012 weather year.
+cooling. In the GenX case used with sienna_ny so far (NY_EnergyMasterPlan_v15, Current Policy, `Inputs_p3`, model
+year 2040), PowerGenome resolves the scenario to "High electrification, moderate technology advancement" and builds
+demand from 2012 load profiles, so the levels are calibrated in the 2012 weather year. In that case each GenX zone's
+share of New York's demand is close to its population share (see "Comparison with the GenX case's demand"), so
+zonal targets taken from it would split the added load by population rather than by where NREL's buildings add it.
 
 Choices made while building version 0.1 that Vivek has not reviewed:
 - one network per sector, trained on the load summed over building types (acorn-julia has one per type), since all
   types in a sector share the same zone shares here;
-- the building networks are trained on a temperature weighted by each zone's share of the sector's load, and applied
-  to each zone with that zone's own temperature;
+- the building networks are trained on a temperature weighted by each zone's share of the sector's added load, and
+  applied to each zone with that zone's own temperature; each zone's output is multiplied by a scale that makes the
+  zone's 2018 total equal NREL's (for ComStock, its total for January, February and December);
 - day of week and holidays come from the 2019 calendar for every weather year, so that weekdays match the dates
   sienna_ny gives its series (`--calendar-year own` uses each weather year's calendar instead);
-- the residential and commercial zone shares and bus participation factors are those of sienna_ny's `test_run`
-  configs (made by acorn-julia's county-to-bus allocation), shipped as data;
+- each county's weight in the building load is the electricity the upgrade adds there over the target period (all of
+  2018 for ResStock; January, February and December for ComStock), and its load is spread over buses as acorn-julia's
+  `assign_loads_to_bus` spreads it;
+- the levels' targets are for New York as a whole, and this model is compared with GenX's demand only for New York as
+  a whole;
 - NREL's timestamps are read as local standard time, each marking the end of its 15-minute step. In the 2018 ComStock
   upgrade 32 warehouse aggregate, the first step ends at 00:15 on 1 January, 02:15 exists on 11 March, and 01:15
   occurs once on 4 November. No ResStock file has been checked;
@@ -110,22 +122,102 @@ of the three networks rather than each one: NYCA 1.85% (bias +0.14%), zone D 5.1
 whatever previous hours exist (the first hour of the record uses its own temperature), where the experiment required
 18 of the 24; this changes only the first day of the record.
 
+## Zone shares of the building load
+
+The building load is spread over zones and buses by the electricity each upgrade adds in each New York county at full
+adoption in 2018 weather, summed over NREL's sample buildings with their weights (`county_increase.csv`, from NREL's
+per-building annual results). Its annual New York totals equal those of the NYISO hourly aggregates the networks are
+trained on, and its January, February and December totals are within 0.5% of theirs. Each county's load is assigned
+to buses as in acorn-julia's `assign_loads_to_bus` (`county_buses.csv`). Westchester is the only county split between
+zones, half to H and half to I.
+
+acorn-julia instead splits each building type's statewide load over counties by their number of NREL sample
+buildings of that type. A county's share then does not depend on how much its buildings add compared with buildings
+of the same type elsewhere. The table gives each zone's share in percent, with the shares in sienna_ny's `test_run`
+configs:
+
+| Zone | A | B | C | D | E | F | G | H | I | J | K |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Residential, `test_run` | 11.7 | 7.9 | 11.5 | 1.7 | 5.9 | 8.2 | 11.8 | 2.3 | 2.3 | 15.3 | 21.4 |
+| Residential, ResStock upgrade 1, 2018 | 14.6 | 7.8 | 11.7 | 1.4 | 5.9 | 7.6 | 8.9 | 2.7 | 2.7 | 19.1 | 17.7 |
+| Commercial, `test_run` | 8.6 | 5.0 | 9.1 | 1.6 | 6.0 | 8.1 | 7.0 | 7.0 | 11.4 | 31.9 | 4.4 |
+| Commercial, ComStock upgrade 32, Jan, Feb and Dec 2018 | 11.3 | 8.2 | 10.2 | 0.3 | 6.1 | 8.7 | 6.5 | 2.3 | 2.3 | 30.8 | 13.3 |
+
+Zone J has 42% of New York's dwellings, 61% of them in buildings with five or more units. A dwelling there adds
+3,120 kWh on average, against 7,700-11,850 kWh in the other zones, so J has 19.1% of the residential increase.
+acorn-julia's method applied to the same files gives J 18.9% of the residential increase and K 14.9% of the
+commercial. `test_run`'s configs were therefore not made from these files with acorn-julia's current method; which
+inputs they came from has not been identified.
+
+The commercial target period is January, February and December. ComStock's annual increase is the heat pumps' added
+heating load minus their cooling and fan savings (and, in upgrade 31, lighting savings). Upgrade 32 adds 4.54 TWh for
+heating and 2.39 TWh in all. Upgrade 31 adds 4.51 TWh for heating and -1.52 TWh in all, and its zone shares of the
+annual increase range from -8.3% (A) to 67.5% (J). The winter increase is the upgrade's monthly consumption minus the
+baseline's; ComStock's annual files have monthly totals, and ResStock's do not.
+
+A zone's load is a scale times the network's output for the zone's own temperature. Using the zone's share as its
+scale would count the zone's climate twice: the share already reflects the zone's 2018 weather, and the network
+responds to the zone's temperature again. In 2018, the residential network's output summed over the year at zone J's
+temperature is 0.64 of its mean over zones (zone D: 1.45). With shares as scales, J would get 13.1% of the increase
+instead of 19.1%. The scales are therefore set after training, so that each zone's total over the target period (all
+of 2018 for ResStock; January, February and December for ComStock) equals NREL's. With these scales, and the networks
+trained on airport temperatures (open item 6):
+- by construction, ResStock upgrade 1 adds NREL's 58.43 TWh in 2018 (the network trained with `test_run`'s shares
+  and no scales gave 60.95 TWh). Its 2018 peak at full adoption is 63,958 MW, against 69,727 MW in the aggregates;
+- ComStock upgrade 32 matches NREL's winter totals in every zone by construction. Over 2018 it adds 2.18 TWh against
+  NREL's 2.39, and J gets 12.5% of the annual increase against NREL's 24.6%. All zones share one network, so the
+  network's savings from March to November, relative to its winter heating load, depend only on a zone's
+  temperature, not on its buildings. J's scale, set by its winter heating, gives J 0.49 TWh of net savings from March
+  to November, against 0.17 TWh in NREL's data (open item 4). Upgrade 31 adds -2.11 TWh over 2018 against NREL's
+  -1.52.
+
+## Comparison with the GenX case's demand
+
+In the GenX case, each GenX zone's share of New York's 2040 energy is within 2.2 percentage points of its share of
+New York's population. NYISO's measured load gives zone J 33.1%, against GenX's 43.8%. The table merges NYISO zones
+as GenX does:
+
+| Zone | A | B | C&E | D | F | G-I | J | K |
+|---|---|---|---|---|---|---|---|---|
+| GenX 2040 energy, % | 7.0 | 5.3 | 10.5 | 1.2 | 6.5 | 11.7 | 43.8 | 14.0 |
+| Population (ResStock occupants), % | 8.4 | 5.5 | 10.8 | 0.8 | 6.0 | 12.5 | 41.6 | 14.3 |
+| NYISO load, 2004-2019, % | 9.8 | 6.2 | 15.0 | 3.4 | 7.3 | 11.8 | 33.1 | 13.6 |
+
+PowerGenome's `state_demand_to_region` (in `load_construction.py`, commit 3d3ce24 of 24 November 2026) allocates
+each state's EFS electrification profiles to IPM regions by population share. The base load comes from a separate
+table of EFS load by region (`load_curves_nrel_efs`), whose regional split was not read. The GenX case was built with
+an older PowerGenome than that commit (the line numbers in the case's `log.txt` differ). The population split of all
+of GenX's demand is therefore inferred from the table; the code shows it only for the electrification profiles.
+
+For New York as a whole in 2012 weather, GenX's demand exceeds the baseline network's prediction by 38.74 TWh. A
+regression of the daily mean excess on HDD, CDD and a weekend indicator gives a heating slope of 240.2 MW per HDD. In
+the same regression, the residential and commercial (upgrade 32) networks at full adoption add 45.06 TWh and 929.1 MW
+per HDD. A level of 0.259 therefore matches GenX's heating slope and adds 11.65 TWh. The other 27.09 TWh of GenX's
+added demand has no HDD slope in this regression (open item 2). All the networks here were trained on airport
+temperatures. The building networks add 45.06 TWh in 2012 against 60.61 TWh in 2018, and 2012 had 2,480 HDD against
+2,935 (New York's zone temperatures weighted by GenX's zonal energy).
+
 ## Open items
 
 1. EV load. As of 2026-12-08, Vivek is checking on an existing EV model. `ev.py` is a placeholder, and runs keep their
    own `load_ev` files.
-2. Level targets. The levels still need targets: the EFS added energy by zone for residential and commercial heating
-   and cooling, from the PowerGenome inputs of the v15 Current Policy case, calibrated in the 2012 weather year.
+2. Level targets. The levels still need targets: the EFS added energy for residential and commercial heating and
+   cooling in New York as a whole (not by zone, since GenX's zonal demand follows population), from the PowerGenome
+   inputs of the v15 Current Policy case, calibrated in the 2012 weather year. The EFS subsector data would also show
+   which end uses make up the 27 TWh of GenX's added demand that has no heating slope.
 3. Water heating is not modeled. ResStock upgrade 11 (heat pump with electric backup, light-touch envelope and full
    appliance electrification with efficiency) reports the hot-water electricity change as its own column, and could
    supply a third component with its own level.
-4. Zone shares and bus participation factors of the building load come from the shipped test_run configs.
-   Regenerating them from NREL's sample counts for each county and building type in New York would let each type have
-   its own zone shares.
+4. One network for every zone. All zones of a sector share one network and differ only by their scale and
+   temperature, so zone J's buildings respond to temperature like New York's building stock as a whole. The ComStock
+   upgrade 32 network gives zone J half of NREL's share of the annual increase. NREL publishes each sample building's
+   15-minute series (`timeseries_individual_buildings/by_state/upgrade=<n>/state=NY/`, about 3 MB a building), from
+   which a target for each zone could be built and the zone added to the networks' inputs.
 5. Training on TGW. The released networks should be trained on acorn-julia's `zonal_T2C_historical_1980_2019.csv`
    (on Hopper), with NYISO load for 2002-2019; the tests above used airport temperatures.
-6. Building networks on real data. `train-buildings` and `calibrate` have not yet been run on the full NREL downloads,
-   so the energy that upgrade 32 adds is not yet known.
+6. Building networks on TGW temperatures. `train-buildings` has been run on the full NREL downloads with airport
+   temperatures (2026-12-09; results in "Zone shares of the building load"), but not with TGW temperatures, so what
+   upgrade 32 adds in the TGW weather years, such as 1983, is not yet known. The `calibrate` command has not been run.
 7. NREL releases. OEDI's READMEs mark both training releases superseded: ResStock 2024 release 2 by
    `2025/resstock_amy2018_release_1` and ComStock 2024 release 1 by `2024/comstock_amy2018_release_2` (read
    2026-12-08). Whether to retrain on them is open.

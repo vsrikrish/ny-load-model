@@ -38,8 +38,15 @@ are listed here; `docs/design.md` gives the evidence, and marks the choices that
 - There is one building network per sector, trained on the load summed over building types; acorn-julia trains one
   per building type.
 - The building networks are trained on a load-weighted New York temperature (each zone weighted by its share of the
-  sector's load) and applied to each zone with that zone's own temperature. acorn-julia trains and applies them with
-  the unweighted mean over zones. Their inputs also include day of week and holidays.
+  sector's added load) and applied to each zone with that zone's own temperature. Each zone's output is multiplied by
+  a scale, set so that the zone's 2018 total equals NREL's for the counties in it (for ComStock, the total for
+  January, February and December). acorn-julia trains and applies the networks with the unweighted mean of zonal
+  temperature and multiplies the output by each zone's share. The networks' inputs also include day of week and
+  holidays.
+- A county's weight in the building load is the electricity the upgrade adds there, from NREL's per-building annual
+  results for New York. acorn-julia splits each building type's statewide load over counties by their number of NREL
+  sample buildings of that type. `docs/design.md` compares the resulting zone shares with those of sienna_ny's
+  `test_run` configs.
 - NREL's 15-minute timestamps are read as standard time, each marking the end of its step. acorn-julia reads them as
   New York clock time, which switches to daylight saving time from March to November, and assigns each step to the
   hour it starts in. Its hours therefore run 15 minutes early all year, and another hour early from March to
@@ -51,8 +58,9 @@ are listed here; `docs/design.md` gives the evidence, and marks the choices that
   (`runs/low_RE_high_elec_iter0/construct_inputs.ipynb`, commit 5276057).
 - Day of week and holidays come from one calendar for every weather year: 2019 by default, because sienna_ny labels
   every weather year's series with 2019 dates.
-- The zone shares and bus participation factors are shipped as tables (`src/ny_load_model/data/`), so the package
-  needs no geopandas or shapefiles.
+- The county tables behind the zone shares and bus participation factors are shipped (`src/ny_load_model/data/`), so
+  the package needs no geopandas or shapefiles. `scripts/make_county_increase.py` and `scripts/make_county_buses.py`
+  rebuild them.
 
 ## Install
 
@@ -77,7 +85,10 @@ ny-load-model download-nyiso --years 2002-2019 --zip-dir data/nyiso/zips --out d
 ny-load-model train-baseline --load data/nyiso/load.parquet \
     --temperature zonal_T2C_historical_1980_2019.csv --out models/baseline.pkl
 
-# building networks (NREL NYISO aggregates, 2018 weather; downloads to the cache on first use)
+# building networks (NREL NYISO aggregates, 2018 weather; downloads to the cache on first use). Each zone's 2018
+# total comes from the shipped county table, which holds ResStock upgrade 1 and ComStock upgrades 31 and 32. For
+# another upgrade, rerun scripts/make_county_increase.py with every upgrade the table should keep, since it rewrites
+# the table with only those given
 ny-load-model train-buildings --stock resstock --cache-dir data/nrel \
     --temperature zonal_T2C_historical_1980_2019.csv --out models/resstock_up01.pkl
 ny-load-model train-buildings --stock comstock --cache-dir data/nrel \

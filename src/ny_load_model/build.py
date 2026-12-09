@@ -52,7 +52,7 @@ def build(temperature, years, series_dir, config_dir=None, baseline: BaselineMod
         for name, e in energy.items():
             mean_energy = pd.concat(e, axis=1).mean(axis=1)
             part = (allocation.baseline_participation() if name == "baseline"
-                    else allocation.sector_participation(name))
+                    else allocation.sector_participation(name, sectors[name].upgrade))
             sienna.write_config(name, part, config_dir, zone_energy=mean_energy)
     summary = pd.DataFrame(rows)
     if len(summary):

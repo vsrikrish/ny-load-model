@@ -66,19 +66,40 @@ def test_read_increase_hours_and_sign(tmp_path):
     assert np.allclose(inc.to_numpy(), 2.0)
 
 
-def test_sector_model_zone_shares():
-    _, temp = synthetic((2018,))
-    t = temp.index
-    inc = pd.Series(500 + 30 * (18 - temp.mean(axis=1)).clip(lower=0), index=t)
-    shares = pd.Series(np.linspace(1, 2, 11), index=ZONES)
-    m = SectorModel.fit("resstock", 1, inc, temp, shares, seeds=(0,), verbose=False)
-    assert np.isclose(m.zone_shares.sum(), 1.0)
-    p = m.predict(temp, standard_hours(2018))
-    assert p.shape == (8760, 11)
+def sector_data():
+    """Synthetic 2018 building increase (UTC hours of 2018 standard time) and temperature through 2019, zones
+    D to K 3 degrees warmer than A to C."""
+    _, temp = synthetic((2018, 2019))
+    temp[list("DEFGHIJK")] += 3.0
+    t = buildings.target_hours()
+    inc = pd.Series(500 + 30 * (18 - temp.loc[t].mean(axis=1)).clip(lower=0), index=t)
+    return inc, temp
+
+
+@pytest.mark.parametrize("months", [None, (1, 2, 12)])
+def test_sector_model_reproduces_zone_targets(months):
+    inc, temp = sector_data()
+    target = pd.Series(np.linspace(1, 2, 11) * 1e5, index=ZONES)
+    m = SectorModel.fit("resstock", 1, inc, temp, target, months, seeds=(0,), verbose=False)
+    assert np.isclose(m.zone_shares.sum(), 1.0) and np.allclose(m.zone_shares, target / target.sum())
+    hours = buildings.target_hours(months)
+    p = m.predict(temp, hours)
+    assert p.shape == (len(hours), 11)
+    assert np.allclose(p.sum(), target)                  # each zone's total over the target period is its target
     same = temp.copy()
     same[:] = temp.mean(axis=1).to_numpy()[:, None]      # identical weather in every zone
-    q = m.predict(same, standard_hours(2018))
-    assert np.allclose(q.div(m.zone_shares, axis=1).std(axis=1), 0.0)   # zones differ only by their share
+    q = m.predict(same, hours)
+    assert np.allclose(q.div(m.zone_scale, axis=1).std(axis=1), 0.0)   # zones differ only by their scale
+    # a warm zone needs a larger scale than a cold one with the same target
+    m2 = SectorModel.fit("resstock", 1, inc, temp, pd.Series(1e5, index=ZONES), months, seeds=(0,), verbose=False)
+    assert m2.zone_scale["J"] > m2.zone_scale["A"]
+
+
+def test_target_hours():
+    t = buildings.target_hours()
+    assert len(t) == 8760 and t[0] == pd.Timestamp("2018-01-01 05:00") and t[-1] == pd.Timestamp("2019-01-01 04:00")
+    w = buildings.target_hours((1, 2, 12))
+    assert len(w) == (31 + 28 + 31) * 24 and w[0] == pd.Timestamp("2018-01-01 05:00")
 
 
 def test_aggregate_names_try_both_paddings():
@@ -90,9 +111,8 @@ def test_build_writes_sienna_files(baseline_model, tmp_path):
     from ny_load_model import levels
     from ny_load_model.build import build
     m, load, temp = baseline_model
-    _, temp18 = synthetic((2018,))
-    inc = pd.Series(500 + 30 * (18 - temp18.mean(axis=1)).clip(lower=0), index=temp18.index)
-    sec = SectorModel.fit("resstock", 1, inc, temp18, pd.Series(1.0, index=ZONES), seeds=(0,), verbose=False)
+    inc, temp18 = sector_data()
+    sec = SectorModel.fit("resstock", 1, inc, temp18, pd.Series(1e5, index=ZONES), seeds=(0,), verbose=False)
     summary = build(temp, [2015], tmp_path / "ts", tmp_path / "cfg", baseline=m, sectors={"resstock": sec},
                     sector_levels={"resstock": levels.statewide(0.5)}, verbose=False)
     assert set(summary["component"]) == {"baseline", "resstock"}
