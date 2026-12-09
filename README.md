@@ -1,27 +1,27 @@
 # ny-load-model
 
 ny-load-model builds hourly electricity load for New York's 11 NYISO zones (A to K) from weather, for
-[sienna_ny](https://github.com/vsrikrish/sienna_ny), a production-cost model of the New York grid. For each weather
-year it writes sienna_ny's load series (`load_<component>_<year>.csv`). For a run, it also writes the zone shares and
-bus participation factors that spread each zone's load over buses (`config/load/load_<component>_config.csv`).
+[sienna_ny](https://github.com/vsrikrish/sienna_ny), a production-cost model of the New York grid.
+
+## Purpose
+
+For each weather year, ny-load-model writes sienna_ny's load series (`load_<component>_<year>.csv`). For a run, it
+also writes the zone shares and bus participation factors that spread each zone's load over buses
+(`config/load/load_<component>_config.csv`).
 
 sienna_ny's load has four components, and this package writes three of them:
-- **baseline**: electricity use at the level of the last training year (2019 with the commands below), from neural
+- baseline: electricity use at the level of the last training year (2019 with the commands below), from neural
   networks trained on NYISO's historical zonal load and zonal temperature;
-- **residential** and **commercial**: the electricity that an NREL upgrade adds, from networks trained on NREL's
-  ResStock and ComStock load profiles, times an electrification level for each zone. An upgrade is a set of measures
-  applied to every modeled building; the defaults are ResStock upgrade 1 and ComStock upgrade 32;
-- **EV**: not yet included. A sienna_ny run keeps its own `load_ev` files.
+- residential and commercial: the electricity that an NREL upgrade adds, from networks trained on NREL's ResStock
+  and ComStock load profiles, times an electrification level for each zone. An upgrade is a set of measures applied
+  to every modeled building; the defaults are ResStock upgrade 1 and ComStock upgrade 32;
+- EV: not yet included. A sienna_ny run keeps its own `load_ev` files.
 
 An electrification level of 1 is full adoption: every building in the NYISO region takes the upgrade. Levels can be
 set directly, or calibrated so that the upgrade adds a target annual energy (TWh) in one weather year, such as the
 building electrification of an Electrification Futures Study (EFS) scenario. The series already hold each component
 at the size a scenario needs (the baseline at its last training year's level, the building components at their
 levels), so the run's `simulation.json` should set `load_scaling` to 1.0 for `base`, `res` and `com`.
-
-Zonal temperatures come from [acorn-julia](https://github.com/srikrishnan-lab/acorn-julia). It averages the 2 m
-temperature of the Thermodynamic Global Warming (TGW) simulations, from the IM3 project (Integrated Multisector
-Multiscale Modeling), over each NYISO zone (`climate_utils.tgw_to_zones`) and writes `zonal_T2C_<experiment>.csv`.
 
 ## Differences from acorn-julia's load model
 
@@ -62,18 +62,100 @@ are listed here; `docs/design.md` gives the evidence, and marks the choices that
   the package needs no geopandas or shapefiles. `scripts/make_county_increase.py` and `scripts/make_county_buses.py`
   rebuild them.
 
-## Install
+## Journal reference
 
-As a submodule of sienna_ny, from the sienna_ny root:
+There is no journal article on the model yet.
+
+## Data reference
+
+The model uses three datasets that are not stored in this repository: NYISO's zonal load, which `download-nyiso`
+downloads; NREL's building load profiles, whose aggregates `train-buildings` downloads; and zonal temperature from
+acorn-julia.
+
+NYISO publishes its integrated real-time actual load (palIntegrated) by zone and hour, one zip of daily CSV files per
+month. `download-nyiso` downloads each month from
+`https://mis.nyiso.com/public/csv/palIntegrated/<YYYYMM01>palIntegrated_csv.zip`.
+
+The building networks are trained on NREL's End-Use Load Profiles for the U.S. Building Stock in 2018 weather, from
+the Open Energy Data Initiative (OEDI). The residential network uses ResStock 2024 release 2
+(`2024/resstock_amy2018_release_2`), upgrade 1 (ENERGY STAR air-source heat pump with electric backup). The
+commercial network uses ComStock 2024 release 1 (`2024/comstock_amy2018_release_1`), upgrade 32 by default or upgrade
+31. The package reads two kinds of files from each release:
 
 ```
-git submodule add https://github.com/vsrikrish/ny-load-model.git ny-load-model
-uv add --editable --no-workspace ./ny-load-model
+https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/<release>/
+    timeseries_aggregates/by_iso_rto_region/upgrade%3D<n>/iso_rto_region%3DNYISO/up<n>-nyiso-<building type>.csv
+    metadata_and_annual_results/by_state/state%3DNY/parquet/NY_upgrade<n>_metadata_and_annual_results.parquet
 ```
 
-On its own: `uv sync`, then `uv run pytest` to run the tests.
+The aggregates are 15-minute load profiles summed over the NYISO region for each building type, which
+`train-buildings` trains on. The annual results are New York's per-building results, from which
+`scripts/make_county_increase.py` builds the shipped county table, `county_increase.csv` (from files downloaded on
+2026-12-09). For ComStock, the script also reads the baseline file (`NY_baseline_metadata_and_annual_results.parquet`),
+because the table's January, February and December increase is the upgrade's monthly consumption minus the
+baseline's. The OEDI READMEs of both releases give the DOI of the dataset:
 
-## Commands
+Wilson, E., et al. (2021). End-Use Load Profiles for the U.S. Building Stock [Data set]. DOE Open Energy Data
+Initiative (OEDI); National Renewable Energy Laboratory (NREL). https://doi.org/10.25984/1876417
+
+As of 2026-12-09, OEDI marks both releases superseded, by `2025/resstock_amy2018_release_1` and
+`2024/comstock_amy2018_release_2`; whether to retrain on them is an open item in `docs/design.md`.
+
+Zonal temperatures come from [acorn-julia](https://github.com/srikrishnan-lab/acorn-julia). It averages the 2 m
+temperature of the Thermodynamic Global Warming (TGW) simulations, from the IM3 project (Integrated Multisector
+Multiscale Modeling), over each NYISO zone (`climate_utils.tgw_to_zones`) and writes `zonal_T2C_<experiment>.csv`.
+The commands below use the historical experiment's file, `zonal_T2C_historical_1980_2019.csv`, which acorn-julia's
+01_baseline notebook writes. The TGW simulations are cited as:
+
+Jones, A. D., Rastogi, D., Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P., & Rice, J. S. (2022).
+IM3/HyperFACETS Thermodynamic Global Warming (TGW) Simulation Datasets [Data set]. Pacific Northwest National
+Laboratory. https://doi.org/10.57931/1885756
+
+Jones et al. (2023, Scientific Data 10, 664, https://doi.org/10.1038/s41597-023-02485-5) describe how the
+simulations were made.
+
+The tables shipped in `src/ny_load_model/data/` are listed with their sources in
+`src/ny_load_model/data/PROVENANCE.md`.
+
+## Installation
+
+### Dependencies
+
+The package needs Python 3.12 or later. `pyproject.toml` sets only lower bounds on the dependencies, because
+acorn-julia locks pandas 2.2 and sienna_ny requires pandas 3, and both should be able to install this package. The
+versions below are those in `uv.lock`.
+
+| Package | Version | Repository Link | DOI |
+|---|---|---|---|
+| numpy | 2.5.5 | [numpy/numpy](https://github.com/numpy/numpy) | -- |
+| pandas | 3.1.2 | [pandas-dev/pandas](https://github.com/pandas-dev/pandas) | [10.5281/zenodo.24692789](https://doi.org/10.5281/zenodo.24692789) |
+| scikit-learn | 1.9.1 | [scikit-learn/scikit-learn](https://github.com/scikit-learn/scikit-learn) | -- |
+| pyarrow | 26.0.1 | [apache/arrow](https://github.com/apache/arrow) | -- |
+| pytest | 9.2.0 | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | -- |
+
+pyarrow reads and writes `.parquet` files and is installed by the optional `parquet` extra; pytest runs the tests.
+Both are in the `dev` dependency group. `scripts/make_county_buses.py` also needs geopandas, which
+`uv run --with geopandas` supplies.
+
+### Instructions
+
+Installation uses [uv](https://github.com/astral-sh/uv). sienna_ny's branch `derating-genx-ties` includes this package
+as the submodule `ny-load-model/` and lists it in its `pyproject.toml` as an editable source, so cloning that branch
+with its submodules and running `uv sync` in its root installs it:
+
+```
+git clone --recurse-submodules -b derating-genx-ties https://github.com/vsrikrish/sienna_ny.git
+cd sienna_ny
+uv sync
+```
+
+In an existing clone of sienna_ny, `git submodule update --init ny-load-model` fetches it. To add the package to
+another uv project the same way, run `git submodule add https://github.com/vsrikrish/ny-load-model.git
+ny-load-model` and `uv add --editable --no-workspace ./ny-load-model` in that project's root.
+
+On its own, from this repository's root: `uv sync`, then `uv run pytest` to run the tests.
+
+## Getting Started
 
 Each command has `--help`. These commands build sienna_ny's files from acorn-julia's historical TGW temperatures:
 
@@ -111,7 +193,32 @@ ny-load-model build --temperature zonal_T2C_historical_1980_2019.csv --years 198
 Saved models are pickles with a `.json` file beside them that lists the inputs, training years and library
 versions. Load only model files you made, since unpickling a file runs code in it.
 
-## Package layout
+On Hopper, the lab's computing cluster, two scripts in `scripts/hopper/` train the networks on acorn-julia's
+`zonal_T2C_historical_1980_2019.csv`. Both run from the repository root and take the temperature file as their first
+argument:
+
+```
+bash scripts/hopper/prepare.sh <zonal temperature CSV>
+sbatch scripts/hopper/train_tgw.sbatch <zonal temperature CSV>
+```
+
+`prepare.sh` runs once on the login node. It installs the environment and downloads NYISO's load for 2002-2019 and
+NREL's NYISO aggregates for ResStock upgrade 1 and ComStock upgrades 32 and 31 (about 1.1 GB), skipping files already
+downloaded. `train_tgw.sbatch` trains the baseline network and the three building networks, and tests a baseline
+trained without one year (2016 by default) against that year's observed load. It then writes the statewide annual
+energy and peak load that each network predicts in each weather year of the temperature file after the first
+(1981-2019 for the historical file), with `scripts/hopper/check_tgw.py`. All outputs go to `models/tgw/`. The
+comments at the top of `train_tgw.sbatch` list its outputs and the environment variables that change its defaults.
+
+## Contribution Guidelines
+
+Please report bugs and ask questions in the repository's
+[GitHub issues](https://github.com/vsrikrish/ny-load-model/issues), and propose changes as pull requests.
+
+## API Reference
+
+There is no separate API documentation. Each module's docstring describes what it does, and
+`ny-load-model <command> --help` lists each command's options. The modules in `src/ny_load_model/` are:
 
 | Module | Contents |
 |---|---|
