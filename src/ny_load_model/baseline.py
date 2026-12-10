@@ -1,6 +1,7 @@
-"""Baseline load: today's electricity use by NYISO zone as a function of weather and calendar.
+"""Baseline load: electricity use by zone as a function of weather and calendar, before the added electrification
+that the building networks model.
 
-One network predicts all 11 zones at once from:
+One network predicts all of a region's zones at once (NYISO's 11 by default) from:
 - hour and day of year (UTC);
 - each zone's temperature and its mean over the previous 24 hours;
 - day of week in the region's local time (one-hot) and a holiday flag (New York time and the US federal calendar by
@@ -38,7 +39,7 @@ def build_features(temp: pd.DataFrame, times=None, year="actual", calendar_year=
     year: "actual" uses each hour's own year; a number fixes it.
     calendar_year: if given, day of week, holidays, hour and day of year are taken from the same position in this
     year (see timefeatures.same_position); `times` must then be one standard year.
-    timezone, holidays: the local time zone and holiday calendar of day of week and the holiday flag."""
+    timezone, holidays: the time zone in which day of week and holidays are taken, and the holiday calendar."""
     tin = temperature_inputs(temp, zones)
     times = tin.index if times is None else pd.DatetimeIndex(times)
     X = tin.reindex(times)

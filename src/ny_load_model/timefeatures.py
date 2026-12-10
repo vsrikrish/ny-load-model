@@ -27,10 +27,12 @@ def _victoria_day(dt):
 
 
 class OntarioHolidayCalendar(AbstractHolidayCalendar):
-    """Ontario's public holidays, with the Civic Holiday, which most employers observe.
+    """Ontario's public holidays, and the Civic Holiday (first Monday in August), which is not a statutory holiday:
+    Ontario Demand on it averaged 8% below the other Mondays from 20 July to 20 August in 2003-2019, and was lower in
+    14 of the 17 years.
 
-    A holiday that falls on a weekend is flagged on the following Monday (Tuesday for Boxing Day when Christmas takes
-    the Monday), the day it is observed. Family Day starts in 2008."""
+    A holiday that falls on a weekend is flagged on the following Monday, the day it is observed; when Christmas is
+    observed on a Monday, Boxing Day is flagged on the Tuesday. Family Day starts in 2008."""
     rules = [
         Holiday("New Year's Day", month=1, day=1, observance=next_monday),
         Holiday("Family Day", month=2, day=1, offset=DateOffset(weekday=MO(3)), start_date="2008-01-01"),
