@@ -319,9 +319,13 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
      RECO; 2003 for RECO and APS; 2005 for AEP, COMED, DAY and DUQ; 2006 for DOM; 2012 for ATSI and DEOK; and 2014
      for EKPC.
    - Gap filling stays as it is: among the neighbors, pandas' partial filling of a gap longer than 3 hours touches
-     only 3 hours (RECO, 27 March 2002). Rows with `is_verified` false are used as they are.
-
-   Open: how a paper's archive handles PJM's data. Archiving the code alone keeps to PJM's terms, since anyone with a
-   Data Miner key can rebuild the data, networks and series. A synthetic series fitted to PJM's statistics would
-   itself be derived from Data Miner, so only PJM can say whether it may be published. EIA-930 publishes hourly
-   demand for PJM's subregions as public-domain data, but only from 1 July 2018.
+     only 3 hours (RECO, 27 March 2002), all before PJM_East's training years. Rows with `is_verified` false are used
+     as they are.
+   - PJM's data: while the work is internal, the PJM networks train on Data Miner's load, and only the code would be
+     archived. That is not enough for a paper, because the simulations could not be rerun from the archive. Vivek is
+     asking PJM whether the trained PJM networks, the series they predict and the
+     paper's figures may be published. The guide (p. 5) says that publishing the data or making derivatives of it
+     needs a PJM membership, an Associate Membership at least, and gives accountmanager@pjm.com for non-member
+     access. A synthetic series fitted to PJM's load would itself be derived from Data Miner. If PJM says no, the
+     PJM networks are retrained on public data: EIA-930's hourly demand for PJM's subregions, which starts on
+     1 July 2018, or FERC Form 714's PJM total, which has no zones.
