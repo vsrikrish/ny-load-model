@@ -311,7 +311,17 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
 7. Distributed solar. NYISO's historical load is metered at the transmission level, so it is likely net of
    behind-the-meter solar installed by 2019 (not yet checked against a NYISO source). sienna_ny also subtracts its
    distributed solar from load (`FULL_SIMULATION.jl`), so some of that solar may be counted twice.
-8. Neighbor load models, as of 2026-12-10: which years each PJM zone trains on is not decided. In Eastern time, the
-   first full calendar year of data is 2002 for METED, PENELEC, PPL and every PJM_East zone but RECO; 2003 for RECO
-   and APS; 2005 for AEP, COMED, DAY and DUQ; 2006 for DOM; 2012 for ATSI and DEOK; and 2014 for EKPC. In UTC, the
-   prepared table's time, DUQ's is 2006 and DEOK's 2013. Rows with `is_verified` false are used as they are.
+8. Neighbor load models. Vivek decided on 2026-12-10:
+   - One baseline network per GenX zone. The network drops any hour in which one of its zones is missing, so each
+     trains on the full calendar years in which all its zones have load: NENG_Rest 2004-2019, IESO 2003-2019,
+     PJM_East 2003-2019 (RECO starts in March 2002) and PJM_Rest 2014-2019 (EKPC starts in June 2013). In Eastern
+     time, the first full year of each PJM zone's data is 2002 for METED, PENELEC, PPL and every PJM_East zone but
+     RECO; 2003 for RECO and APS; 2005 for AEP, COMED, DAY and DUQ; 2006 for DOM; 2012 for ATSI and DEOK; and 2014
+     for EKPC.
+   - Gap filling stays as it is: among the neighbors, pandas' partial filling of a gap longer than 3 hours touches
+     only 3 hours (RECO, 27 March 2002). Rows with `is_verified` false are used as they are.
+
+   Open: how a paper's archive handles PJM's data. Archiving the code alone keeps to PJM's terms, since anyone with a
+   Data Miner key can rebuild the data, networks and series. A synthetic series fitted to PJM's statistics would
+   itself be derived from Data Miner, so only PJM can say whether it may be published. EIA-930 publishes hourly
+   demand for PJM's subregions as public-domain data, but only from 1 July 2018.
