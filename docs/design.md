@@ -48,15 +48,20 @@ The building networks have:
   with economizer, demand-controlled ventilation and energy recovery);
 - a target equal to the upgrade's electricity increase over the baseline stock, summed over building types: the load
   added at full adoption;
-- an electrification level for each sector and zone, built into the series, so that sienna_ny's `load_scaling` is 1.0
-  for these components.
+- an electrification level for each sector, either built into the series, where it can differ by zone and
+  sienna_ny's `load_scaling` is 1.0 for these components, or set as sienna_ny's `load_scaling`, one level for all
+  zones, with the series written at full adoption.
 
 Upgrade 32 replaces acorn-julia's default, upgrade 31 (NREL's Package 4: wall and roof insulation, new windows, LED
 lighting, and the same heat pump rooftop units or boilers, without economizer, demand-controlled ventilation or energy
-recovery). The commercial series that sienna_ny ships for 1983 (`time_series/historical/load_comstock_1983.csv`) adds
-2.8 TWh before `load_scaling`, against 52.4 TWh in its residential series (`load_resstock_1983.csv`). If it was made
-with upgrade 31, as acorn-julia's default suggests, the lighting and envelope savings offset most of the heat pumps'
-added load. What upgrade 32 adds in the same weather year has not been computed yet (open item 6).
+recovery). sienna_ny's shipped 1983 residential series (`time_series/historical/load_resstock_1983.csv`) adds 52.4 TWh
+before `load_scaling`, close to the 56.3 TWh that ResStock upgrade 1 adds at full adoption in the same weather year,
+so the shipped building series are probably at or near full adoption. The shipped commercial series
+(`load_comstock_1983.csv`) adds 2.76 TWh, is at or above zero in every zone and hour, and adds 0.007 TWh from June to
+August. The networks trained on TGW temperatures give, for 1983 at full adoption on the 2019 calendar, 2.28 TWh for
+upgrade 32 (-1.09 TWh from June to August) and -1.89 TWh for upgrade 31 (-2.48 TWh from June to August). Both
+upgrades save electricity in summer, through cooling and fan savings and, in upgrade 31, lighting savings; the
+shipped series has no summer savings, so its summer load matches neither upgrade.
 
 The levels' targets can be the EFS scenario's added annual energy for residential and commercial space heating and
 cooling. In the GenX case used with sienna_ny so far (NY_EnergyMasterPlan_v15, Current Policy, `Inputs_p3`, model
@@ -120,7 +125,33 @@ In the 2019 test, the weekly profile (mean load for each of the 168 hours of the
 The package's smoke test (`scripts/smoke_baseline.py`, the same data, 2016 held out, run 2026-12-08) scores the mean
 of the three networks rather than each one: NYCA 1.85% (bias +0.14%), zone D 5.1%. Its previous-24-hour mean uses
 whatever previous hours exist (the first hour of the record uses its own temperature), where the experiment required
-18 of the 24; this changes only the first day of the record.
+18 of the 24; this changes only the first day of the record. With the networks trained on TGW temperatures instead of
+airport temperatures, and on NYISO load for 2002-2019 instead of 2004-2019 (`scripts/hopper/train_tgw.sbatch`, run
+2026-12-09), the same test gives NYCA 2.22% (bias +0.28%) and zone D 5.6% (bias +5.0%).
+
+## Comparison with sienna_ny's shipped baseline
+
+The table compares the baseline series for the 1983 TGW weather year on the 2019 calendar, built 2026-12-09 from the
+baseline network trained on TGW, with sienna_ny's `time_series/historical/load_baseline_1983.csv` and with NYISO's
+measured load in 2019:
+
+| | This network | Shipped | Shipped x 1.1014 (`test_run`'s `load_scaling` until 2026-12-09) | NYISO 2019 |
+|---|---|---|---|---|
+| Annual TWh | 156.0 | 166.9 | 183.8 | 155.8 |
+| Peak MW | 31,789 (16 July) | 30,636 (16 July) | 33,743 | 30,397 (20 July) |
+| Peak MW, December-February | 25,174 | 25,676 | 28,280 | 24,728 |
+| Zone D TWh | 4.73 | 6.06 | 6.68 | 4.82 |
+
+- The shipped series has almost no weekly cycle: its mean load on each day of the week is within 1.2% of its mean over
+  all days, on the 2019 calendar or on 1983's. This network's Saturdays are 4.5% and its Sundays 7.5% below its mean.
+- The shipped series' annual energy is above NYISO's in every year from 2009 to 2019 (155.8-163.5 TWh); in NYISO's
+  record from 2004, only 2005, 2007 and 2008 (165.6-167.3 TWh) come near it. Its zone D energy, 6.06 TWh, is above
+  NYISO's zone D energy in every year from 2014 to 2019 (4.32-4.84 TWh). This network is within 2.1% of NYISO's 2019
+  energy in every zone.
+- Hour by hour on the 2019 calendar, the two 1983 series have a correlation of 0.90 statewide and 0.44 in zone D.
+- On the 2019 calendar, 16 July 1983, the hottest day, is a Tuesday instead of a Saturday. This network gives
+  31,789 MW on that day on the 2019 calendar, its 1983 peak, and 28,748 MW on 1983's calendar, where its 1983 peak is
+  30,001 MW, on 6 September.
 
 ## Zone shares of the building load
 
@@ -161,7 +192,7 @@ responds to the zone's temperature again. In 2018, the residential network's out
 temperature is 0.64 of its mean over zones (zone D: 1.45). With shares as scales, J would get 13.1% of the increase
 instead of 19.1%. The scales are therefore set after training, so that each zone's total over the target period (all
 of 2018 for ResStock; January, February and December for ComStock) equals NREL's. With these scales, and the networks
-trained on airport temperatures (open item 6):
+trained on airport temperatures:
 - by construction, ResStock upgrade 1 adds NREL's 58.43 TWh in 2018 (the network trained with `test_run`'s shares
   and no scales gave 60.95 TWh). Its 2018 peak at full adoption is 63,958 MW, against 69,727 MW in the aggregates;
 - ComStock upgrade 32 matches NREL's winter totals in every zone by construction. Over 2018 it adds 2.18 TWh against
@@ -170,6 +201,12 @@ trained on airport temperatures (open item 6):
   temperature, not on its buildings. J's scale, set by its winter heating, gives J 0.49 TWh of net savings from March
   to November, against 0.17 TWh in NREL's data (open item 4). Upgrade 31 adds -2.11 TWh over 2018 against NREL's
   -1.52.
+
+With the networks trained on TGW temperatures (2026-12-09), the same checks give:
+- ResStock upgrade 1: a 2018 peak of 69,399 MW against NREL's 69,727 MW;
+- ComStock upgrade 32: 2.22 TWh over 2018 against NREL's 2.39, with 19.1% of the annual increase in J against NREL's
+  24.6%;
+- ComStock upgrade 31: -2.00 TWh over 2018 against NREL's -1.52.
 
 ## Comparison with the GenX case's demand
 
@@ -201,27 +238,29 @@ temperatures. The building networks add 45.06 TWh in 2012 against 60.61 TWh in 2
 
 1. EV load. As of 2026-12-08, Vivek is checking on an existing EV model. `ev.py` is a placeholder, and runs keep their
    own `load_ev` files.
-2. Level targets. The levels still need targets: the EFS added energy for residential and commercial heating and
-   cooling in New York as a whole (not by zone, since GenX's zonal demand follows population), from the PowerGenome
-   inputs of the v15 Current Policy case, calibrated in the 2012 weather year. The EFS subsector data would also show
-   which end uses make up the 27 TWh of GenX's added demand that has no heating slope.
+2. Levels. As of 2026-12-09, the `calibrate` command has not been run, and no level has been chosen for a run. Vivek
+   (2026-12-09) named two ways to set them. The current one varies the EV and HVAC levels, set in `load_scaling`,
+   until a portfolio just meets the reliability standard. The other matches GenX's electrification, which needs
+   targets: the EFS added energy for residential and commercial heating and cooling in New York as a whole (not by
+   zone, since GenX's zonal demand follows population), from the PowerGenome inputs of the v15 Current Policy case,
+   calibrated in the 2012 weather year. The EFS subsector data would also show which end uses make up the 27 TWh of
+   GenX's added demand that has no heating slope.
 3. Water heating is not modeled. ResStock upgrade 11 (heat pump with electric backup, light-touch envelope and full
    appliance electrification with efficiency) reports the hot-water electricity change as its own column, and could
    supply a third component with its own level.
 4. One network for every zone. All zones of a sector share one network and differ only by their scale and
    temperature, so zone J's buildings respond to temperature like New York's building stock as a whole. The ComStock
-   upgrade 32 network gives zone J half of NREL's share of the annual increase. NREL publishes each sample building's
+   upgrade 32 network gives zone J 12.5% of the annual increase in 2018 when trained on airport temperatures and
+   19.1% when trained on TGW, against NREL's 24.6%. NREL publishes each sample building's
    15-minute series (`timeseries_individual_buildings/by_state/upgrade=<n>/state=NY/`, about 3 MB a building), from
    which a target for each zone could be built and the zone added to the networks' inputs.
-5. Training on TGW. The released networks should be trained on acorn-julia's `zonal_T2C_historical_1980_2019.csv`
-   with NYISO load for 2002-2019; the tests above used airport temperatures. `scripts/hopper/prepare.sh` and
-   `scripts/hopper/train_tgw.sbatch` train all four networks on it on Hopper, given the file's path.
-6. Building networks on TGW temperatures. `train-buildings` has been run on the full NREL downloads with airport
-   temperatures (2026-12-09; results in "Zone shares of the building load"), but not with TGW temperatures, so what
-   upgrade 32 adds in the TGW weather years, such as 1983, is not yet known. The `calibrate` command has not been run.
-7. NREL releases. OEDI's READMEs mark both training releases superseded: ResStock 2024 release 2 by
+5. Releasing the networks trained on TGW. All four networks were trained on Hopper (2026-12-09) with
+   `scripts/hopper/prepare.sh` and `scripts/hopper/train_tgw.sbatch`, on acorn-julia's
+   `zonal_T2C_historical_1980_2019.csv`. The model files are not committed, and where to archive them has not been
+   decided.
+6. NREL releases. OEDI's READMEs mark both training releases superseded: ResStock 2024 release 2 by
    `2025/resstock_amy2018_release_1` and ComStock 2024 release 1 by `2024/comstock_amy2018_release_2` (read
    2026-12-08). Whether to retrain on them is open.
-8. Distributed solar. NYISO's historical load is metered at the transmission level, so it is likely net of
+7. Distributed solar. NYISO's historical load is metered at the transmission level, so it is likely net of
    behind-the-meter solar installed by 2019 (not yet checked against a NYISO source). sienna_ny also subtracts its
    distributed solar from load (`FULL_SIMULATION.jl`), so some of that solar may be counted twice.
