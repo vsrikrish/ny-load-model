@@ -1,6 +1,7 @@
 #!/bin/bash
-# Set up a Hopper clone of ny-load-model for train_tgw.sbatch: install the environment and download the training
-# data. Run once on the login node, from the repository root (it downloads but does not train):
+# Set up a Hopper clone of ny-load-model: install the environment, which train_tgw.sbatch and extract_tgw_cells.sbatch
+# use, and download the data that train_tgw.sbatch trains on. Run once on the login node, from the repository root
+# (it downloads but does not train):
 #   bash scripts/hopper/prepare.sh <zonal temperature CSV>
 # where the CSV is acorn-julia's zonal_T2C_historical_1980_2019.csv (written by its 01_baseline notebook).
 #
@@ -21,7 +22,7 @@ if ! command -v uv >/dev/null; then
     echo "uv is not on PATH; install it with: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
     exit 1
 fi
-uv sync --extra parquet
+uv sync --extra parquet --extra tgw
 mkdir -p data/nyiso data/nrel logs models/tgw
 
 if [[ ! -f data/nyiso/load_2002_2019.parquet ]]; then
@@ -32,3 +33,4 @@ for package in resstock:1 comstock:32 comstock:31; do
     .venv/bin/ny-load-model download-stock --stock "${package%%:*}" --upgrade "${package##*:}" --cache-dir data/nrel
 done
 echo "ready: sbatch scripts/hopper/train_tgw.sbatch $TEMPERATURE"
+echo "   or: sbatch scripts/hopper/extract_tgw_cells.sbatch <TGW directory>"
