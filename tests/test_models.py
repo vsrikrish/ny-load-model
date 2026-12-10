@@ -126,3 +126,32 @@ def test_build_writes_sienna_files(baseline_model, tmp_path):
     assert np.allclose(s[ZONES].to_numpy(), 0.5 * full.to_numpy())
     with pytest.raises(ValueError):
         build(temp, [2016], tmp_path / "ts", verbose=False, baseline=m)      # no temperature for 2016
+
+
+def test_baseline_other_region_zones_and_calendar(tmp_path):
+    load, temp = synthetic()
+    zones = ["ME", "NH", "CT"]
+    load = load.iloc[:, :3].set_axis(zones, axis=1)
+    temp = temp.iloc[:, :3].set_axis(zones, axis=1)
+    m = BaselineModel.fit(load, temp, seeds=(0,), verbose=False, zones=zones, holidays="ON")
+    assert m.zones == zones and m.holidays == "ON" and m.timezone == "America/New_York"
+    assert m.ensemble.features[2:5] == ["T2C_ME", "T2C_NH", "T2C_CT"]
+    p = m.predict(temp, standard_hours(2015))
+    assert list(p.columns) == zones and p.shape == (8760, 3)
+    m.save(tmp_path / "region.pkl")
+    again = BaselineModel.load(tmp_path / "region.pkl")
+    assert again.holidays == "ON" and np.allclose(again.predict(temp, standard_hours(2015)), p)
+    # Canada Day 2015 (Wednesday) is a holiday input for this model and not for a New York one
+    t = pd.DatetimeIndex(["2015-07-01 16:00"])
+    assert build_features(temp, t, zones=zones, holidays="ON")["holiday"].iloc[0] == 1.0
+    assert build_features(temp, t, zones=zones)["holiday"].iloc[0] == 0.0
+
+
+def test_baseline_saved_before_calendar_fields(baseline_model):
+    # a model pickled before timezone and holidays were fields has neither attribute; it predicts as a New York model
+    m, load, temp = baseline_model
+    times = standard_hours(2015)
+    old = BaselineModel.__new__(BaselineModel)
+    old.__dict__.update({k: v for k, v in m.__dict__.items() if k not in ("timezone", "holidays")})
+    assert "holidays" not in old.__dict__
+    assert np.allclose(old.predict(temp, times), m.predict(temp, times))
