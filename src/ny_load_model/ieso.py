@@ -71,7 +71,8 @@ def read_year(path) -> pd.DataFrame:
 
 def prepare(raw_dir, first_year: int, last_year: int, kind: str = "ontario", max_interp_hours: int = 3) -> pd.DataFrame:
     """Hourly load (MW) in UTC: tz-naive index (hour beginning). kind "ontario": one column, ON (Ontario Demand);
-    "zonal": the ten zones (ZONES). Gaps of up to `max_interp_hours` are interpolated; longer ones stay missing."""
+    "zonal": the ten zones (ZONES). Up to `max_interp_hours` hours of each gap are filled by linear interpolation
+    (the first ones, if the gap is longer); the rest stay missing."""
     frames = [read_year(Path(raw_dir) / file_name(kind, y)) for y in range(first_year, last_year + 1)]
     df = pd.concat(frames)
     if df.index.duplicated().any():

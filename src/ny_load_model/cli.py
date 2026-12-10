@@ -4,7 +4,7 @@ import sys
 
 import pandas as pd
 
-from . import allocation, buildings, ieso, isone, levels, nyiso
+from . import allocation, buildings, ieso, isone, levels, nyiso, pjm
 from .baseline import BaselineModel
 from .build import build
 from .buildings import SectorModel
@@ -58,6 +58,14 @@ def main(argv=None):
     a.add_argument("--raw-dir", required=True)
     a.add_argument("--out", required=True, help="hourly load, .parquet or .csv")
 
+    a = sub.add_parser("download-pjm", help="download PJM's metered load from Data Miner and write hourly UTC load "
+                                            "by transmission zone (needs PJM_DATAMINER_KEY; PJM's terms allow "
+                                            "internal use only)")
+    a.add_argument("--years", type=years_arg, required=True, help="e.g. 2002-2019")
+    a.add_argument("--raw-dir", required=True)
+    a.add_argument("--out", required=True, help="hourly load by zone, .parquet or .csv")
+    a.add_argument("--pause", type=float, default=10.0, help="seconds between requests to PJM (default 10)")
+
     a = sub.add_parser("download-stock", help="download NREL NYISO aggregates for one upgrade")
     a.add_argument("--stock", choices=sorted(buildings.RELEASES), required=True)
     a.add_argument("--upgrade", type=int, help="default: resstock 1, comstock 32")
@@ -101,7 +109,7 @@ def main(argv=None):
     a.add_argument("--baseline-year", type=int, help="baseline network's year input (default: last training year)")
 
     args = p.parse_args(argv)
-    if args.command in ("download-nyiso", "download-isone", "download-ieso"):
+    if args.command in ("download-nyiso", "download-isone", "download-ieso", "download-pjm"):
         first, last = min(args.years), max(args.years)
         if args.command == "download-nyiso":
             nyiso.download(first, last, args.zip_dir)
@@ -109,9 +117,12 @@ def main(argv=None):
         elif args.command == "download-isone":
             isone.download(first, last, args.raw_dir)
             load = isone.prepare(args.raw_dir, first, last)
-        else:
+        elif args.command == "download-ieso":
             ieso.download(args.kind, first, last, args.raw_dir)
             load = ieso.prepare(args.raw_dir, first, last, args.kind)
+        else:
+            pjm.download(first, last, args.raw_dir, pause=args.pause)
+            load = pjm.prepare(args.raw_dir, first, last)
         load.to_parquet(args.out) if args.out.endswith(".parquet") else load.to_csv(args.out)
         print(f"{args.out}: {len(load):,} hours; missing hours by zone: {load.isna().sum().to_dict()}")
     elif args.command == "download-stock":
