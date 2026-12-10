@@ -249,9 +249,9 @@ There is no separate API documentation. Each module's docstring describes what i
 |---|---|
 | `nyiso` | download NYISO's integrated real-time actual load (palIntegrated) and convert it to hourly UTC load by zone |
 | `weather` | read zonal temperature; previous-24-hour means; gap filling for station records |
-| `timefeatures` | time conventions, New York day of week and holidays, sienna_ny's 2019 calendar |
+| `timefeatures` | time conventions, day of week and holidays in local time (US federal or Ontario calendar), sienna_ny's 2019 calendar |
 | `networks` | perceptrons trained from several seeds and averaged; saving and loading models |
-| `baseline` | the baseline network |
+| `baseline` | the baseline network, for NYISO's zones by default or another region's |
 | `buildings` | NREL downloads and the residential and commercial networks |
 | `levels` | electrification levels and their calibration |
 | `allocation` | zone shares and bus participation factors |

@@ -15,8 +15,9 @@ from .timefeatures import ZONES
 PREVIOUS_HOURS = 24
 
 
-def read_zonal_temperature(path, var: str = "T2C") -> pd.DataFrame:
-    """Hourly temperature by zone as a wide frame: tz-naive UTC index, one column per zone (A-K).
+def read_zonal_temperature(path, var: str = "T2C", zones=ZONES) -> pd.DataFrame:
+    """Hourly temperature by zone as a wide frame: tz-naive UTC index, one column per zone in `zones` (by default
+    NYISO's A-K).
 
     Reads acorn-julia's long format (columns `zone` or `ZONE`, `time`, and `var`) or a wide table (a `time` column or
     a time index, one column per zone), as .csv or .parquet."""
@@ -36,10 +37,10 @@ def read_zonal_temperature(path, var: str = "T2C") -> pd.DataFrame:
     if wide.index.tz is not None:
         wide.index = wide.index.tz_convert("UTC").tz_localize(None)
     wide.columns = [str(c) for c in wide.columns]
-    missing = [z for z in ZONES if z not in wide.columns]
+    missing = [z for z in zones if z not in wide.columns]
     if missing:
         raise ValueError(f"{path}: no temperature for zones {missing}")
-    wide = wide[ZONES].sort_index()
+    wide = wide[list(zones)].sort_index()
     wide.index.name = "time"
     return wide.astype(float)
 
