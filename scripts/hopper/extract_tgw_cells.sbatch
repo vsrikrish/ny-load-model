@@ -1,6 +1,6 @@
 #!/bin/bash
-# Hourly 2 m air temperature at the TGW cells nearest the places in src/ny_load_model/data/neighbor_cities.csv
-# (New York and its neighboring regions), one array task per TGW experiment.
+# Hourly 2 m air temperature at the TGW cells in src/ny_load_model/data/neighbor_weights.csv (those nearest the
+# neighboring regions' counties and places), one array task per TGW experiment.
 # After scripts/hopper/prepare.sh (or `uv sync --extra parquet --extra tgw` on the login node), submit from the
 # repository root on Hopper:
 #   mkdir -p logs
@@ -31,5 +31,5 @@ EXPERIMENTS=(
 EXPERIMENT="${EXPERIMENTS[${SLURM_ARRAY_TASK_ID:-0}]}"
 
 .venv/bin/python scripts/hopper/extract_tgw_cells.py \
-    "$TGW" "$EXPERIMENT" src/ny_load_model/data/neighbor_cities.csv \
+    "$TGW" "$EXPERIMENT" src/ny_load_model/data/neighbor_weights.csv \
     "data/neighbors/tgw/T2_cells_${EXPERIMENT}.parquet"

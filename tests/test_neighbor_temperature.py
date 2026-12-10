@@ -1,5 +1,5 @@
 """Tests of the TGW cell extraction (scripts/hopper/extract_tgw_cells.py), on small synthetic files laid out like
-TGW's WRF output, and of the city-to-cell matching (scripts/make_neighbor_cities.py)."""
+TGW's WRF output."""
 import importlib.util
 from pathlib import Path
 
@@ -19,7 +19,6 @@ def load_script(rel):
 
 
 extract = load_script("scripts/hopper/extract_tgw_cells.py")
-cities = load_script("scripts/make_neighbor_cities.py")
 
 NY, NX = 6, 8
 
@@ -58,13 +57,13 @@ def tgw(tmp_path):
     # two "weekly" files that share the 05:00 hour, the later one written first
     write_wrf(folder / "tgw_wrf_historical_hourly_2000-01-01_05_00_00.nc", "2000-01-01 05:00", 4)
     write_wrf(folder / "tgw_wrf_historical_hourly_2000-01-01_01_00_00.nc", "2000-01-01 01:00", 5)
-    pd.DataFrame({"x": [2, 7, 2, 4], "y": [1, 5, 1, 6]}).to_csv(tmp_path / "cities.csv", index=False)
+    pd.DataFrame({"x": [2, 7, 2, 4], "y": [1, 5, 1, 6]}).to_csv(tmp_path / "cells.csv", index=False)
     return tmp_path
 
 
 def test_extract_values_order_and_duplicates(tgw):
     out = tgw / "out" / "t2.parquet"
-    extract.main([str(tgw), "historical_2000_2000", str(tgw / "cities.csv"), str(out)])
+    extract.main([str(tgw), "historical_2000_2000", str(tgw / "cells.csv"), str(out)])
     df = pd.read_parquet(out)
     assert list(df.columns) == ["x2_y1", "x7_y5", "x4_y6"]          # distinct cells, sorted by y then x
     assert df.index.is_monotonic_increasing and not df.index.duplicated().any()
@@ -82,7 +81,7 @@ def test_extract_rejects_other_or_missing_units(tgw, tmp_path, units):
     folder.mkdir(parents=True)
     write_wrf(folder / "tgw_wrf_x_hourly_2000-01-01_01_00_00.nc", "2000-01-01 01:00", 3, units=units)
     with pytest.raises(ValueError, match="expected 'K'"):
-        extract.main([str(tmp_path), "other", str(tgw / "cities.csv"), str(tmp_path / "o.parquet")])
+        extract.main([str(tmp_path), "other", str(tgw / "cells.csv"), str(tmp_path / "o.parquet")])
 
 
 def test_extract_stops_on_fill_values(tgw, tmp_path):
@@ -90,32 +89,10 @@ def test_extract_stops_on_fill_values(tgw, tmp_path):
     folder.mkdir(parents=True)
     write_wrf(folder / "tgw_wrf_x_hourly_2000-01-01_01_00_00.nc", "2000-01-01 01:00", 3, fill_at=(1, 0, 1))
     with pytest.raises(ValueError, match="missing values"):     # cell x2_y1 at the second hour
-        extract.main([str(tmp_path), "filled", str(tgw / "cities.csv"), str(tmp_path / "o.parquet")])
+        extract.main([str(tmp_path), "filled", str(tgw / "cells.csv"), str(tmp_path / "o.parquet")])
 
 
 def test_extract_max_files(tgw):
     out = tgw / "first.parquet"
-    extract.main([str(tgw), "historical_2000_2000", str(tgw / "cities.csv"), str(out), "--max-files", "1"])
+    extract.main([str(tgw), "historical_2000_2000", str(tgw / "cells.csv"), str(out), "--max-files", "1"])
     assert len(pd.read_parquet(out)) == 5                            # only the file starting at 01:00
-
-
-def test_nearest_cells():
-    grid = pd.DataFrame({"x": [1, 2, 1, 2], "y": [1, 1, 2, 2],
-                         "lat": [40.0, 40.0, 40.1, 40.1], "lon": [-75.0, -74.9, -75.0, -74.9]})
-    idx, dist = cities.nearest_cells(np.array([40.09, 40.01]), np.array([-74.91, -74.99]), grid)
-    assert list(grid.loc[idx, "x"]) == [2, 1] and list(grid.loc[idx, "y"]) == [2, 1]
-    assert (dist < 1.5).all()                                        # about 1.4 km at 40 N
-
-
-def test_neighbor_cities_filters_areas():
-    g = pd.DataFrame({"geonameid": [1, 2, 3, 4], "asciiname": ["Boston", "Toronto", "Quebec", "Denver"],
-                      "lat": [42.36, 43.70, 46.81, 39.74], "lon": [-71.06, -79.42, -71.21, -104.98],
-                      "fclass": ["P"] * 4, "fcode": ["PPLA2", "PPLA", "PPLA", "PPLA"],
-                      "country": ["US", "CA", "CA", "US"],
-                      "admin1": ["MA", "08", "10", "CO"], "admin2": ["025", "", "", "031"],
-                      "population": [650000, 2700000, 530000, 700000]})
-    grid = pd.DataFrame({"x": [1, 2], "y": [1, 1], "lat": [42.4, 43.7], "lon": [-71.0, -79.4]})
-    out = cities.neighbor_cities(g, grid)
-    assert list(out["name"]) == ["Boston", "Toronto"]
-    assert list(out["area"]) == ["New England", "Ontario"]
-    assert list(out["x"]) == [1, 2]
