@@ -17,11 +17,18 @@ sienna_ny's load has four components, and this package writes three of them:
   to every modeled building; the defaults are ResStock upgrade 1 and ComStock upgrade 32;
 - EV: not yet included. A sienna_ny run keeps its own `load_ev` files.
 
-An electrification level of 1 is full adoption: every building in the NYISO region takes the upgrade. Levels can be
-set directly, or calibrated so that the upgrade adds a target annual energy (TWh) in one weather year, such as the
-building electrification of an Electrification Futures Study (EFS) scenario. The series already hold each component
-at the size a scenario needs (the baseline at its last training year's level, the building components at their
-levels), so the run's `simulation.json` should set `load_scaling` to 1.0 for `base`, `res` and `com`.
+An electrification level of 1 is full adoption: every building in the NYISO region takes the upgrade. The level is
+set in one of two places:
+- in the series: `build` multiplies each zone's full-adoption load by the zone's level. The levels are given
+  directly, or calibrated so that the upgrade adds a target annual energy (TWh) in one weather year, such as the
+  energy that building electrification adds in an Electrification Futures Study (EFS) scenario. Levels can differ by
+  zone. The run's `simulation.json` then sets `load_scaling` to 1.0 for `res` and `com`;
+- in `load_scaling`: `build --resstock-level 1 --comstock-level 1` writes the series at full adoption, and the `res`
+  and `com` entries of `load_scaling` are the levels, the same in every zone. One set of series can then be used at
+  every level, as in a search for the levels at which a portfolio still meets a reliability standard.
+
+The baseline series is at the load level of the network's last training year (2019 with the commands below), so a
+`load_scaling` of 1.0 for `base` keeps that load level and 1.1 raises every hour by 10%.
 
 ## Differences from acorn-julia's load model
 
@@ -53,7 +60,8 @@ are listed here; `docs/design.md` gives the evidence, and marks the choices that
   November.
 - The default commercial upgrade is ComStock 32 (heat pumps with ventilation measures) instead of acorn-julia's 31,
   which also includes lighting and envelope measures whose savings offset part of its heat pumps' added load.
-- The electrification level is a multiplier for each sector and zone, built into the series. acorn-julia's runs
+- The electrification level is a multiplier for each sector, built into the series (where it can differ by zone) or
+  set as sienna_ny's `load_scaling` on series written at full adoption. acorn-julia's runs
   scale ResStock to half of a GenX case's peak load and apply the same factor to ComStock
   (`runs/low_RE_high_elec_iter0/construct_inputs.ipynb`, commit 5276057).
 - Day of week and holidays come from one calendar for every weather year: 2019 by default, because sienna_ny labels

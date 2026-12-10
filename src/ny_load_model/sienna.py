@@ -4,8 +4,8 @@ sienna_ny (src/FULL_SIMULATION.jl) builds each bus's load as
     load_scaling[component] x participation_factor x zone series,
 reading <TIMESERIES_DIR>/load_<name>_<year>.csv (a datetime column on the 2019 calendar, then one column per zone
 in MW, 8,760 rows) and <RUN_DIR>/config/load/load_<name>_config.csv (it uses zone, bus_id and
-participation_factor). The electrification level is already in the series this package writes, so the run's
-simulation.json should set load_scaling to 1.0 for these components.
+participation_factor). The electrification level of the building series is either built into them, with
+load_scaling 1.0 for them, or left to load_scaling, with the series written at full adoption (level 1).
 """
 from pathlib import Path
 
