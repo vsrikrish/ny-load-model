@@ -322,9 +322,10 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
      only 3 hours (RECO, 27 March 2002), all before PJM_East's training years. Rows with `is_verified` false are used
      as they are.
    - PJM's data: while the work is internal, the PJM networks train on Data Miner's load, and only the code would be
-     archived. That is not enough for a paper, because the simulations could not be rerun from the archive. Vivek is
-     asking PJM whether the trained PJM networks, the series they predict and the
-     paper's figures may be published. The guide (p. 5) says that publishing the data or making derivatives of it
+     archived. That is not enough: the simulations could not be rerun from the archive, and the trained networks are
+     meant to be shared. Vivek is asking PJM whether the trained PJM networks may be shared, with collaborators and in
+     public repositories and archives, and whether the series they predict and the paper's figures may be published.
+     Until PJM answers, the PJM networks and series stay within the lab. The guide (p. 5) says that publishing the data or making derivatives of it
      needs a PJM membership, an Associate Membership at least, and gives accountmanager@pjm.com for non-member
      access. A synthetic series fitted to PJM's load would itself be derived from Data Miner. If PJM says no, the
      PJM networks are retrained on public data: EIA-930's hourly demand for PJM's subregions, which starts on
