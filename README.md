@@ -122,6 +122,18 @@ Laboratory. https://doi.org/10.57931/1885756
 Jones et al. (2023, Scientific Data 10, 664, https://doi.org/10.1038/s41597-023-02485-5) describe how the
 simulations were made.
 
+For the neighboring regions, `download-isone` and `download-ieso` download historical load:
+
+- ISO New England's SMD hourly data, one workbook a year for 2003-2019, by load zone, from the paths listed in
+  `isone.py` under `https://www.iso-ne.com/static-assets/documents/`;
+- IESO's hourly demand reports, `https://reports-public.ieso.ca/public/Demand/PUB_Demand_<YYYY>.csv` (Ontario
+  Demand, from 2002) and `https://reports-public.ieso.ca/public/DemandZonal/PUB_DemandZonal_<YYYY>.csv` (ten zones,
+  from 2003). IESO's website terms of use (read 2026-12-09) license them for use and reproduction if each copy
+  carries IESO's copyright notice and a reference to those terms.
+
+As of 2026-12-09 the package does not read PJM's load by zone, which needs a Data Miner API key; `docs/design.md`
+("Neighboring regions' load data") describes the access request and PJM's limits on redistribution.
+
 `scripts/hopper/extract_tgw_cells.py` reads the TGW simulations' own hourly files (`tgw_wrf_<scenario>_hourly_*.nc`)
 on Hopper. The places whose grid cells it reads come from GeoNames' `cities15000` table
 (https://download.geonames.org/export/dump/, CC BY 4.0).
@@ -144,11 +156,14 @@ versions below are those in `uv.lock`.
 | scikit-learn | 1.9.1 | [scikit-learn/scikit-learn](https://github.com/scikit-learn/scikit-learn) | -- |
 | pyarrow | 26.0.1 | [apache/arrow](https://github.com/apache/arrow) | -- |
 | netCDF4 | 1.7.5.1.post1 | [Unidata/netcdf4-python](https://github.com/Unidata/netcdf4-python) | -- |
+| openpyxl | 3.1.5 | [openpyxl/openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) | -- |
+| xlrd | 2.0.2 | [python-excel/xlrd](https://github.com/python-excel/xlrd) | -- |
 | pytest | 9.2.0 | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | -- |
 
-pyarrow reads and writes `.parquet` files and is installed by the optional `parquet` extra; netCDF4 reads TGW's WRF
-files for `scripts/hopper/extract_tgw_cells.py` and is installed by the optional `tgw` extra; pytest runs the tests.
-All three are in the `dev` dependency group. `scripts/make_county_buses.py` also needs geopandas, which
+pyarrow reads and writes `.parquet` files and is installed by the optional `parquet` extra. netCDF4 reads TGW's WRF
+files for `scripts/hopper/extract_tgw_cells.py` and is installed by the optional `tgw` extra. openpyxl and xlrd read
+ISO-NE's `.xlsx` and `.xls` workbooks and are installed by the optional `neighbors` extra. pytest runs the tests. All
+of them are in the `dev` dependency group. `scripts/make_county_buses.py` also needs geopandas, which
 `uv run --with geopandas` supplies.
 
 ### Instructions
@@ -248,6 +263,8 @@ There is no separate API documentation. Each module's docstring describes what i
 | Module | Contents |
 |---|---|
 | `nyiso` | download NYISO's integrated real-time actual load (palIntegrated) and convert it to hourly UTC load by zone |
+| `isone` | download ISO-NE's SMD hourly workbooks and convert them to hourly UTC load by zone |
+| `ieso` | download IESO's hourly demand reports (Ontario Demand or the ten zones) and convert them to hourly UTC load |
 | `weather` | read zonal temperature; previous-24-hour means; gap filling for station records |
 | `timefeatures` | time conventions, day of week and holidays in local time (US federal or Ontario calendar), sienna_ny's 2019 calendar |
 | `networks` | perceptrons trained from several seeds and averaged; saving and loading models |

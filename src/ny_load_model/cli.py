@@ -4,7 +4,7 @@ import sys
 
 import pandas as pd
 
-from . import allocation, buildings, levels, nyiso
+from . import allocation, buildings, ieso, isone, levels, nyiso
 from .baseline import BaselineModel
 from .build import build
 from .buildings import SectorModel
@@ -44,6 +44,19 @@ def main(argv=None):
     a.add_argument("--years", type=years_arg, required=True, help="e.g. 2002-2019")
     a.add_argument("--zip-dir", required=True)
     a.add_argument("--out", required=True, help="hourly load by zone, .parquet or .csv")
+
+    a = sub.add_parser("download-isone", help="download ISO-NE SMD hourly workbooks and write hourly UTC zonal load "
+                                              "(needs the neighbors extra)")
+    a.add_argument("--years", type=years_arg, required=True, help="e.g. 2003-2019")
+    a.add_argument("--raw-dir", required=True)
+    a.add_argument("--out", required=True, help="hourly load by zone, .parquet or .csv")
+
+    a = sub.add_parser("download-ieso", help="download IESO demand reports and write hourly UTC load")
+    a.add_argument("--kind", choices=sorted(ieso.URLS), default="ontario",
+                   help="ontario: Ontario Demand (from 2002); zonal: the ten zones (from 2003)")
+    a.add_argument("--years", type=years_arg, required=True, help="e.g. 2002-2019")
+    a.add_argument("--raw-dir", required=True)
+    a.add_argument("--out", required=True, help="hourly load, .parquet or .csv")
 
     a = sub.add_parser("download-stock", help="download NREL NYISO aggregates for one upgrade")
     a.add_argument("--stock", choices=sorted(buildings.RELEASES), required=True)
@@ -88,9 +101,17 @@ def main(argv=None):
     a.add_argument("--baseline-year", type=int, help="baseline network's year input (default: last training year)")
 
     args = p.parse_args(argv)
-    if args.command == "download-nyiso":
-        nyiso.download(min(args.years), max(args.years), args.zip_dir)
-        load = nyiso.prepare(args.zip_dir, min(args.years), max(args.years))
+    if args.command in ("download-nyiso", "download-isone", "download-ieso"):
+        first, last = min(args.years), max(args.years)
+        if args.command == "download-nyiso":
+            nyiso.download(first, last, args.zip_dir)
+            load = nyiso.prepare(args.zip_dir, first, last)
+        elif args.command == "download-isone":
+            isone.download(first, last, args.raw_dir)
+            load = isone.prepare(args.raw_dir, first, last)
+        else:
+            ieso.download(args.kind, first, last, args.raw_dir)
+            load = ieso.prepare(args.raw_dir, first, last, args.kind)
         load.to_parquet(args.out) if args.out.endswith(".parquet") else load.to_csv(args.out)
         print(f"{args.out}: {len(load):,} hours; missing hours by zone: {load.isna().sum().to_dict()}")
     elif args.command == "download-stock":

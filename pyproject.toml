@@ -17,12 +17,13 @@ dependencies = [
 [project.optional-dependencies]
 parquet = ["pyarrow>=15"]         # reading and writing .parquet inputs
 tgw = ["netCDF4>=1.6"]            # reading TGW's WRF files (scripts/hopper/extract_tgw_cells.py)
+neighbors = ["openpyxl>=3.1", "xlrd>=2.0"]   # reading ISO-NE's hourly zonal load workbooks (.xlsx and .xls)
 
 [project.scripts]
 ny-load-model = "ny_load_model.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pyarrow>=15", "netCDF4>=1.6"]
+dev = ["pytest>=8", "pyarrow>=15", "netCDF4>=1.6", "openpyxl>=3.1", "xlrd>=2.0"]
 
 [build-system]
 requires = ["hatchling"]
