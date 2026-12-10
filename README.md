@@ -76,7 +76,7 @@ There is no journal article on the model yet.
 
 ## Data reference
 
-The model uses three datasets that are not stored in this repository: NYISO's zonal load, which `download-nyiso`
+The New York model uses three datasets that are not stored in this repository: NYISO's zonal load, which `download-nyiso`
 downloads; NREL's building load profiles, whose aggregates `train-buildings` downloads; and zonal temperature from
 acorn-julia.
 
@@ -122,6 +122,10 @@ Laboratory. https://doi.org/10.57931/1885756
 Jones et al. (2023, Scientific Data 10, 664, https://doi.org/10.1038/s41597-023-02485-5) describe how the
 simulations were made.
 
+`scripts/hopper/extract_tgw_cells.py` reads the TGW simulations' own hourly files (`tgw_wrf_<scenario>_hourly_*.nc`)
+on Hopper. The places whose grid cells it reads come from GeoNames' `cities15000` table
+(https://download.geonames.org/export/dump/, CC BY 4.0).
+
 The tables shipped in `src/ny_load_model/data/` are listed with their sources in
 `src/ny_load_model/data/PROVENANCE.md`.
 
@@ -139,10 +143,12 @@ versions below are those in `uv.lock`.
 | pandas | 3.1.2 | [pandas-dev/pandas](https://github.com/pandas-dev/pandas) | [10.5281/zenodo.24692789](https://doi.org/10.5281/zenodo.24692789) |
 | scikit-learn | 1.9.1 | [scikit-learn/scikit-learn](https://github.com/scikit-learn/scikit-learn) | -- |
 | pyarrow | 26.0.1 | [apache/arrow](https://github.com/apache/arrow) | -- |
+| netCDF4 | 1.7.5.1.post1 | [Unidata/netcdf4-python](https://github.com/Unidata/netcdf4-python) | -- |
 | pytest | 9.2.0 | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | -- |
 
-pyarrow reads and writes `.parquet` files and is installed by the optional `parquet` extra; pytest runs the tests.
-Both are in the `dev` dependency group. `scripts/make_county_buses.py` also needs geopandas, which
+pyarrow reads and writes `.parquet` files and is installed by the optional `parquet` extra; netCDF4 reads TGW's WRF
+files for `scripts/hopper/extract_tgw_cells.py` and is installed by the optional `tgw` extra; pytest runs the tests.
+All three are in the `dev` dependency group. `scripts/make_county_buses.py` also needs geopandas, which
 `uv run --with geopandas` supplies.
 
 ### Instructions
@@ -217,6 +223,17 @@ trained without one year (2016 by default) against that year's observed load. It
 energy and peak load that each network predicts in each weather year of the temperature file after the first
 (1981-2019 for the historical file), with `scripts/hopper/check_tgw.py`. All outputs go to `models/tgw/`. The
 comments at the top of `train_tgw.sbatch` list its outputs and the environment variables that change its defaults.
+
+`scripts/hopper/extract_tgw_cells.sbatch` reads hourly 2 m temperature from each of the nine TGW experiments at the
+grid cells nearest the places in `src/ny_load_model/data/neighbor_cities.csv`: the populated places of more than
+15,000 people (from GeoNames) in New York, New England, Ontario, and the states PJM serves. The temperatures are for
+load models of the neighboring regions, which this package does not yet include. The script writes one Parquet file
+per experiment to `data/neighbors/tgw/`, from one array task per experiment. It runs from the repository root, after
+`prepare.sh`, and takes the folder that holds the experiments' folders as its argument:
+
+```
+sbatch scripts/hopper/extract_tgw_cells.sbatch <TGW directory>
+```
 
 ## Contribution Guidelines
 
