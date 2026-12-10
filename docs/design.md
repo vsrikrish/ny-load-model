@@ -234,6 +234,35 @@ added demand has no HDD slope in this regression (open item 2). All the networks
 temperatures. The building networks add 45.06 TWh in 2012 against 60.61 TWh in 2018, and 2012 had 2,480 HDD against
 2,935 (New York's zone temperatures weighted by GenX's zonal energy).
 
+## Neighboring regions' load data
+
+The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regions PJM_EMAC and PJM_SMAC), PJM_Rest
+(PJM_PENE, PJM_WMAC, PJM_ATSI, PJM_AP, PJM_COMD, PJM_Dom and PJM_West) and IESO, as the case's
+`pg_settings/model_definition.yml` aggregates them. Hydro-Québec is a zone with no demand in the case.
+
+- ISO-NE: `isone.py` reads ISO-NE's yearly SMD hourly workbooks, 1 March 2003 to 2019. The load is the real-time
+  demand of the eight load zones, which sum to the system sheet's demand in every year. From 1 June 2018 it includes
+  the "grossed up demand response value" (the workbooks' Notes sheet), a level shift inside the training years. On
+  each DST day the hour ending 2 matches no clock hour in spring and two in fall (in 2003-2015 it is 0 in spring and
+  the sum of the two repeated hours in fall; from 2016 it is interpolated and averaged). The reader drops it; in fall
+  the two clock hours it combined are interpolated. Annual demand peaks at 134.1 TWh in 2005 and falls to 117.3 TWh
+  in 2019.
+- IESO: `ieso.py` reads Ontario Demand from 1 May 2002 and the ten zones from 1 May 2003, both in Eastern Standard
+  Time all year. Ontario Demand has no missing hours from May 2002 to 2019 and is 135.1 TWh in 2019. In 35 hours, all
+  in 2016, every zone reads 0; 29 of them stay missing after interpolation. The zones' levels shift between Ottawa
+  and East in 2013 and 2018, likely as load is reassigned between them.
+- PJM: zone load comes from PJM's Data Miner API (`hrl_load_metered`), which needs an account and a key; Vivek
+  registered for one on 2026-12-09. PJM's Data Miner API guide (version 15, 10 February 2026) says that "information
+  and data contained in Data Miner is for internal use only and redistribution of information and or data contained
+  in or derived from Data Miner is strictly prohibited without a PJM membership". Networks trained on PJM's load,
+  and the series they predict, are derived from it, so without PJM's permission or a membership they cannot be
+  archived with a paper. Zones joined PJM at different times (ComEd 1 May 2004; AEP and Dayton 1 October 2004;
+  Duquesne 1 January 2005; Dominion 1 May 2005; ATSI 1 June 2011; DEOK 1 January 2012; EKPC 1 June 2013, per the
+  Independent Market Monitor's 2019 State of the Market report, Appendix A), so PJM_Rest's zones start in different
+  years. PUDL's FERC Form 714 tables publish PJM's hourly total load from 2006, but not by zone.
+- Temperature: `scripts/hopper/extract_tgw_cells.py` extracts TGW's hourly 2 m temperature at the grid cells nearest
+  the populated places in `neighbor_cities.csv` (open item 8).
+
 ## Open items
 
 1. EV load. As of 2026-12-08, Vivek is checking on an existing EV model. `ev.py` is a placeholder, and runs keep their
@@ -264,3 +293,11 @@ temperatures. The building networks add 45.06 TWh in 2012 against 60.61 TWh in 2
 7. Distributed solar. NYISO's historical load is metered at the transmission level, so it is likely net of
    behind-the-meter solar installed by 2019 (not yet checked against a NYISO source). sienna_ny also subtracts its
    distributed solar from load (`FULL_SIMULATION.jl`), so some of that solar may be counted twice.
+8. Neighbor load models, as of 2026-12-09:
+   - How the places in `neighbor_cities.csv` are grouped and weighted into each model's temperature inputs is not
+     decided. GeoNames' populations overlap where it lists parts of a city, so county populations may serve better
+     as weights.
+   - For IESO, Ontario Demand is the likelier target than the ten zones: it has no gaps or level shifts, and the
+     GenX case's IESO is a single zone.
+   - Each model takes one time zone. PJM_Rest includes ComEd, in Central time, and would use Eastern time for its
+     day of week and holidays.
