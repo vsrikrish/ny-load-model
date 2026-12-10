@@ -1,12 +1,12 @@
 """Hourly 2 m air temperature at chosen TGW grid cells, for one TGW experiment.
 
 Usage, from the repository root on Hopper, in an environment installed with `uv sync --extra parquet --extra tgw`:
-    .venv/bin/python scripts/hopper/extract_tgw_cells.py <TGW directory> <experiment> <cities CSV> <out .parquet> \\
+    .venv/bin/python scripts/hopper/extract_tgw_cells.py <TGW directory> <experiment> <cell table> <out .parquet> \\
         [--max-files N]
 extract_tgw_cells.sbatch runs it for all nine experiments.
 
 <TGW directory> holds one folder per experiment (e.g. historical_1980_2019, rcp85hotter_2060_2099), each with weekly
-files hourly/tgw_wrf_<scenario>_hourly_<start>.nc. <cities CSV> is src/ny_load_model/data/neighbor_cities.csv (or
+files hourly/tgw_wrf_<scenario>_hourly_<start>.nc. <cell table> is src/ny_load_model/data/neighbor_weights.csv (or
 any table with columns x and y holding 1-based west_east and south_north indices); every distinct (x, y) in it is
 extracted. --max-files reads only the first N files, for a quick test.
 
@@ -26,8 +26,8 @@ import pandas as pd
 from netCDF4 import Dataset, chartostring
 
 
-def cell_table(cities_csv) -> pd.DataFrame:
-    cells = pd.read_csv(cities_csv)[["x", "y"]].drop_duplicates().sort_values(["y", "x"]).reset_index(drop=True)
+def cell_table(path) -> pd.DataFrame:
+    cells = pd.read_csv(path)[["x", "y"]].drop_duplicates().sort_values(["y", "x"]).reset_index(drop=True)
     cells["name"] = "x" + cells["x"].astype(str) + "_y" + cells["y"].astype(str)
     return cells
 
@@ -70,7 +70,7 @@ def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("tgw_dir")
     a.add_argument("experiment")
-    a.add_argument("cities_csv")
+    a.add_argument("cell_table")
     a.add_argument("out")
     a.add_argument("--max-files", type=int)
     args = a.parse_args(argv)
@@ -79,7 +79,7 @@ def main(argv=None):
     if not files:
         raise SystemExit(f"no tgw_wrf_*_hourly_*.nc files in {folder}")
     files = files[:args.max_files] if args.max_files else files
-    cells = cell_table(args.cities_csv)
+    cells = cell_table(args.cell_table)
     print(f"{args.experiment}: {len(files)} files, {len(cells)} cells", flush=True)
     df = extract(files, cells, log=lambda m: print(m, flush=True))
     steps = df.index.to_series().diff().dropna()

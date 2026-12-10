@@ -135,8 +135,11 @@ As of 2026-12-09 the package does not read PJM's load by zone, which needs a Dat
 ("Neighboring regions' load data") describes the access request and PJM's limits on redistribution.
 
 `scripts/hopper/extract_tgw_cells.py` reads the TGW simulations' own hourly files (`tgw_wrf_<scenario>_hourly_*.nc`)
-on Hopper. The places whose grid cells it reads come from GeoNames' `cities15000` table
-(https://download.geonames.org/export/dump/, CC BY 4.0).
+on Hopper. The table of grid cells it reads, `neighbor_weights.csv`, also holds the population weights with which
+`weather.zone_temperature` averages the cells into zone temperatures. It is built from the Census Bureau's 2010
+centers of population by county (https://www2.census.gov/geo/docs/reference/cenpop2010/county/), EIA-861's 2019
+service territories (https://www.eia.gov/electricity/data/eia861/), GeoNames' `cities15000` table
+(https://download.geonames.org/export/dump/, CC BY 4.0) and the TGW grid's coordinates.
 
 The tables shipped in `src/ny_load_model/data/` are listed with their sources in
 `src/ny_load_model/data/PROVENANCE.md`.
@@ -240,9 +243,10 @@ energy and peak load that each network predicts in each weather year of the temp
 comments at the top of `train_tgw.sbatch` list its outputs and the environment variables that change its defaults.
 
 `scripts/hopper/extract_tgw_cells.sbatch` reads hourly 2 m temperature from each of the nine TGW experiments at the
-grid cells nearest the places in `src/ny_load_model/data/neighbor_cities.csv`: the populated places of more than
-15,000 people (from GeoNames) in New York, New England, Ontario, and the states PJM serves. The temperatures are for
-load models of the neighboring regions, which this package does not yet include. The script writes one Parquet file
+grid cells in `src/ny_load_model/data/neighbor_weights.csv`: those nearest the centers of population of the
+counties in ISO-NE's load zones and PJM's transmission zones, and Ontario's places of more than 15,000 people.
+`weather.zone_temperature` averages them, weighted by population, into each zone's temperature. These temperatures
+are for load models of the neighboring regions, which the package does not train as of 2026-12-09. The script writes one Parquet file
 per experiment to `data/neighbors/tgw/`, from one array task per experiment. It runs from the repository root, after
 `prepare.sh`, and takes the folder that holds the experiments' folders as its argument:
 
@@ -265,7 +269,7 @@ There is no separate API documentation. Each module's docstring describes what i
 | `nyiso` | download NYISO's integrated real-time actual load (palIntegrated) and convert it to hourly UTC load by zone |
 | `isone` | download ISO-NE's SMD hourly workbooks and convert them to hourly UTC load by zone |
 | `ieso` | download IESO's hourly demand reports (Ontario Demand or the ten zones) and convert them to hourly UTC load |
-| `weather` | read zonal temperature; previous-24-hour means; gap filling for station records |
+| `weather` | read zonal temperature; previous-24-hour means; gap filling for station records; the neighbors' zone temperatures from TGW cells |
 | `timefeatures` | time conventions, day of week and holidays in local time (US federal or Ontario calendar), sienna_ny's 2019 calendar |
 | `networks` | perceptrons trained from several seeds and averaged; saving and loading models |
 | `baseline` | the baseline network, for NYISO's zones by default or another region's |

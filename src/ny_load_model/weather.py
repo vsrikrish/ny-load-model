@@ -4,7 +4,12 @@ The zonal temperatures come from acorn-julia, whose `climate_utils.tgw_to_zones`
 Global Warming) 2 m air temperature over each NYISO load zone, weighting grid cells by their area inside the zone,
 and whose 01_baseline notebook writes one file per TGW experiment, `zonal_T2C_<experiment>.csv` (columns: zone,
 time in UTC, T2C in degrees C). This package reads those files; extracting them from TGW stays in acorn-julia.
+
+For the neighboring regions, scripts/hopper/extract_tgw_cells.py extracts TGW's temperature at the grid cells in the
+packaged table `neighbor_weights.csv`, and `zone_temperature` averages them into each load zone's temperature with
+the table's population weights.
 """
+from importlib import resources
 from pathlib import Path
 
 import numpy as np
@@ -81,6 +86,35 @@ def weighted(temp: pd.DataFrame, weights: pd.Series) -> pd.Series:
     if w.sum() <= 0:
         raise ValueError("weights sum to zero")
     return pd.Series(temp.to_numpy() @ (w / w.sum()).to_numpy(), index=temp.index)
+
+
+def read_neighbor_weights(genx_zone: str | None = None) -> pd.DataFrame:
+    """The packaged population weights for the neighbors' zone temperatures (scripts/make_neighbor_weights.py), for
+    every GenX zone or for one of NENG_Rest, PJM_East, PJM_Rest and IESO."""
+    w = pd.read_csv(resources.files("ny_load_model").joinpath("data", "neighbor_weights.csv"), dtype={"unit": str})
+    if genx_zone is None:
+        return w
+    if genx_zone not in set(w["genx_zone"]):
+        raise ValueError(f"unknown GenX zone {genx_zone!r}; the table has {sorted(set(w['genx_zone']))}")
+    return w[w["genx_zone"] == genx_zone].reset_index(drop=True)
+
+
+def zone_temperature(cells: pd.DataFrame, weights: pd.DataFrame) -> pd.DataFrame:
+    """Each zone's temperature: the mean of the temperatures at the cells of the zone's rows in weights, weighted by
+    their weight column (rows that share a cell add their weights).
+
+    cells: hourly temperature with one column per cell, named x<x>_y<y> (the output of
+    scripts/hopper/extract_tgw_cells.py). weights: rows with columns zone, x, y and weight (read_neighbor_weights).
+    Returns one column per zone, in the order the zones first appear in weights."""
+    w = weights.assign(cell="x" + weights["x"].astype(str) + "_y" + weights["y"].astype(str))
+    missing = sorted(set(w["cell"]) - set(cells.columns))
+    if missing:
+        raise ValueError(f"no temperature for {len(missing)} cells, e.g. {missing[:3]}")
+    out = {}
+    for zone, rows in w.groupby("zone", sort=False):
+        by_cell = rows.groupby("cell")["weight"].sum()
+        out[zone] = cells[by_cell.index].to_numpy() @ (by_cell / by_cell.sum()).to_numpy()
+    return pd.DataFrame(out, index=cells.index)
 
 
 def has_full_year(temp: pd.DataFrame, year: int) -> bool:
