@@ -122,17 +122,20 @@ Laboratory. https://doi.org/10.57931/1885756
 Jones et al. (2023, Scientific Data 10, 664, https://doi.org/10.1038/s41597-023-02485-5) describe how the
 simulations were made.
 
-For the neighboring regions, `download-isone` and `download-ieso` download historical load:
+For the neighboring regions, `download-isone`, `download-ieso` and `download-pjm` download historical load:
 
 - ISO New England's SMD hourly data, one workbook a year for 2003-2019, by load zone, from the paths listed in
   `isone.py` under `https://www.iso-ne.com/static-assets/documents/`;
 - IESO's hourly demand reports, `https://reports-public.ieso.ca/public/Demand/PUB_Demand_<YYYY>.csv` (Ontario
   Demand, from 2002) and `https://reports-public.ieso.ca/public/DemandZonal/PUB_DemandZonal_<YYYY>.csv` (ten zones,
   from 2003). IESO's website terms of use (read 2026-12-09) license them for use and reproduction if each copy
-  carries IESO's copyright notice and a reference to those terms.
-
-As of 2026-12-09 the package does not read PJM's load by zone, which needs a Data Miner API key; `docs/design.md`
-("Neighboring regions' load data") describes the access request and PJM's limits on redistribution.
+  carries IESO's copyright notice and a reference to those terms;
+- PJM's hourly metered load by load area (`hrl_load_metered`) from its Data Miner API,
+  `https://api.pjm.com/api/v1/hrl_load_metered`, which needs a subscription key from `https://apiportal.pjm.com`;
+  `download-pjm` reads it from the environment variable `PJM_DATAMINER_KEY`. PJM's terms allow internal use only and
+  forbid redistributing the data, or anything derived from it, without a PJM membership (`docs/design.md`,
+  "Neighboring regions' load data"). Without PJM's permission or a membership, the downloaded files, the networks
+  trained on them and the series those networks predict therefore stay out of this repository and any archive.
 
 `scripts/hopper/extract_tgw_cells.py` reads the TGW simulations' own hourly files (`tgw_wrf_<scenario>_hourly_*.nc`)
 on Hopper. The table of grid cells it reads, `neighbor_weights.csv`, also holds the population weights with which
@@ -269,6 +272,7 @@ There is no separate API documentation. Each module's docstring describes what i
 | `nyiso` | download NYISO's integrated real-time actual load (palIntegrated) and convert it to hourly UTC load by zone |
 | `isone` | download ISO-NE's SMD hourly workbooks and convert them to hourly UTC load by zone |
 | `ieso` | download IESO's hourly demand reports (Ontario Demand or the ten zones) and convert them to hourly UTC load |
+| `pjm` | download PJM's hourly metered load from Data Miner (needs a key) and convert it to hourly UTC load by transmission zone |
 | `weather` | read zonal temperature; previous-24-hour means; gap filling for station records; the neighbors' zone temperatures from TGW cells |
 | `timefeatures` | time conventions, day of week and holidays in local time (US federal or Ontario calendar), sienna_ny's 2019 calendar |
 | `networks` | perceptrons trained from several seeds and averaged; saving and loading models |

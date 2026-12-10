@@ -54,8 +54,8 @@ def read_month(path) -> pd.DataFrame:
 
 
 def prepare(zip_dir, first_year: int, last_year: int, max_interp_hours: int = 3) -> pd.DataFrame:
-    """Hourly load (MW) by zone in UTC: tz-naive index, columns A-K. Gaps of up to `max_interp_hours` are
-    interpolated; longer ones stay missing."""
+    """Hourly load (MW) by zone in UTC: tz-naive index, columns A-K. Up to `max_interp_hours` hours of each gap are
+    filled by linear interpolation (the first ones, if the gap is longer); the rest stay missing."""
     d = pd.concat([read_month(Path(zip_dir) / f"{s}palIntegrated_csv.zip")
                    for s in month_stamps(first_year, last_year)], ignore_index=True)
     local = pd.to_datetime(d["Time Stamp"], format="%m/%d/%Y %H:%M:%S")

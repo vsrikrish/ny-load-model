@@ -102,8 +102,9 @@ def to_utc(long: pd.DataFrame, timezone: str = TIMEZONE) -> pd.DataFrame:
 
 
 def prepare(raw_dir, first_year: int, last_year: int, max_interp_hours: int = 3) -> pd.DataFrame:
-    """Hourly load (MW) by zone in UTC: tz-naive index (hour beginning), columns ZONES. Gaps of up to
-    `max_interp_hours` are interpolated; longer ones stay missing."""
+    """Hourly load (MW) by zone in UTC: tz-naive index (hour beginning), columns ZONES. Up to `max_interp_hours`
+    hours of each gap are filled by linear interpolation (the first ones, if the gap is longer); the rest stay
+    missing."""
     long = pd.concat([read_year(Path(raw_dir) / file_name(y)) for y in range(first_year, last_year + 1)],
                      ignore_index=True)
     long = to_utc(long)
