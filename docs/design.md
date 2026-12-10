@@ -325,8 +325,20 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
      archived. That is not enough: the simulations could not be rerun from the archive, and the trained networks are
      meant to be shared. Vivek is asking PJM whether the trained PJM networks may be shared, with collaborators and in
      public repositories and archives, and whether the series they predict and the paper's figures may be published.
-     Until PJM answers, the PJM networks and series stay within the lab. The guide (p. 5) says that publishing the data or making derivatives of it
-     needs a PJM membership, an Associate Membership at least, and gives accountmanager@pjm.com for non-member
-     access. A synthetic series fitted to PJM's load would itself be derived from Data Miner. If PJM says no, the
-     PJM networks are retrained on public data: EIA-930's hourly demand for PJM's subregions, which starts on
-     1 July 2018, or FERC Form 714's PJM total, which has no zones.
+     Until PJM answers, the PJM networks and series stay within the lab. The guide (p. 5) says that publishing the
+     data or making derivatives of it needs a PJM membership, an Associate Membership at least, and gives
+     accountmanager@pjm.com for non-member access. Vivek ruled out a membership, whose fee recurs every year. A
+     synthetic series fitted to PJM's load would itself be derived from Data Miner.
+
+     If PJM will not allow sharing without a membership, the PJM networks are retrained on public data. EIA-930's
+     PJM subregions are the same 20 transmission zones (codes AE, AEP, AP, ATSI, BC, CE, DAY, DEOK, DOM, DPL, DUQ,
+     EKPC, JC, ME, PE, PEP, PL, PN, PS and RECO in EIA930_Reference_Tables.xlsx), but their hourly demand starts on
+     1 July 2018, only 18 months before TGW's historical run ends. Two options:
+     - One network for PJM's total load, trained on TGW for 2014-2019, the years PJM_Rest already uses, with the
+       total from FERC Form 714 (EIA-930's PJM total starts in July 2015). EIA-930's subregions then split it into PJM_East and PJM_Rest. This
+       keeps TGW for training, but both parts get the same temperature response.
+     - PJM_East and PJM_Rest networks trained on EIA-930's subregions from July 2018 to the present, with a
+       reanalysis temperature such as ERA5, and TGW bias-corrected to that reanalysis before it drives them. This
+       keeps the two regions apart, but unlike the NY networks it does not train on TGW.
+
+     While the work is internal, either option can be compared with the networks trained on Data Miner's zones.
