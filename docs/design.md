@@ -135,7 +135,7 @@ The table compares the baseline series for the 1983 TGW weather year on the 2019
 baseline network trained on TGW, with sienna_ny's `time_series/historical/load_baseline_1983.csv` and with NYISO's
 measured load in 2019:
 
-| | This network | Shipped | Shipped x 1.1014 (`test_run`'s `load_scaling`) | NYISO 2019 |
+| | This network | Shipped | Shipped x 1.1014 (`test_run`'s `load_scaling` until 2026-12-09) | NYISO 2019 |
 |---|---|---|---|---|
 | Annual TWh | 156.0 | 166.9 | 183.8 | 155.8 |
 | Peak MW | 31,789 (16 July) | 30,636 (16 July) | 33,743 | 30,397 (20 July) |
