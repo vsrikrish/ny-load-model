@@ -1,6 +1,7 @@
 #!/bin/bash
 # Hourly 2 m air temperature at the TGW cells in src/ny_load_model/data/neighbor_weights.csv (those nearest the
-# neighboring regions' counties and places), one array task per TGW experiment.
+# centers of population of the neighboring regions' counties, and Ontario's places), one array task per TGW
+# experiment.
 # After scripts/hopper/prepare.sh (or `uv sync --extra parquet --extra tgw` on the login node), submit from the
 # repository root on Hopper:
 #   mkdir -p logs

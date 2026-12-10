@@ -262,12 +262,14 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
   years. PUDL's FERC Form 714 tables publish PJM's hourly total load from 2006, but not by zone.
 - Temperature: each zone's temperature is the population-weighted mean of TGW's hourly 2 m temperature at the cells
   in `neighbor_weights.csv` (`weather.zone_temperature`). Vivek (2026-12-09) chose county populations as weights.
-  Each US county counts at its 2010 center of population. ISO-NE's Massachusetts zones are taken by county, since
-  ISO-NE defines them by town; PJM's transmission zones take the counties EIA-861 lists for their distribution
-  utilities. Ontario takes GeoNames' places of more than 15,000 people, since Statistics Canada's block populations
-  could not be downloaded by script. `scripts/make_neighbor_weights.py` gives the rules.
-- Vivek (2026-12-09) also decided that IESO is one zone, with Ontario Demand as its load, and that every neighbor
-  model, PJM_Rest included (ComEd is in Central time), takes day of week and holidays in Eastern time.
+  Each US county's temperature is taken at the TGW cell nearest its 2010 center of population. ISO-NE defines its
+  three Massachusetts zones by town, and no county list for them was found, so each Massachusetts county is
+  assigned whole to one zone by the zones' names. PJM's transmission zones take the counties EIA-861 lists for
+  their distribution utilities; a county listed by two to four zones is assumed to have its people split evenly
+  among them. Ontario takes GeoNames' places of more than 15,000 people, since Statistics Canada's site returned a
+  security-check page to scripted downloads. `scripts/make_neighbor_weights.py` gives the rules.
+- Vivek (2026-12-09) also decided that IESO is one zone, so its load is Ontario Demand, and that PJM_Rest takes day
+  of week and holidays in Eastern time, like the other neighbors, although ComEd is in Central time.
 
 ## Open items
 
@@ -299,5 +301,5 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
 7. Distributed solar. NYISO's historical load is metered at the transmission level, so it is likely net of
    behind-the-meter solar installed by 2019 (not yet checked against a NYISO source). sienna_ny also subtracts its
    distributed solar from load (`FULL_SIMULATION.jl`), so some of that solar may be counted twice.
-8. Neighbor load models, as of 2026-12-09: PJM's zone load waits on a Data Miner API key, and each PJM zone's first
-   training year (its first full year in PJM) is not yet set.
+8. Neighbor load models, as of 2026-12-09: downloading PJM's zone load needs a Data Miner API key, and which years
+   each PJM zone trains on is not decided (a zone's first full year in PJM is the earliest it could start).

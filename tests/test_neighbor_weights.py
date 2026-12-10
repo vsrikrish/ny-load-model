@@ -67,14 +67,16 @@ def test_pjm_splits_shared_counties(monkeypatch):
 
 
 def test_ontario_drops_parts_of_cities():
-    names = ["Toronto", "Etobicoke", "Annex", "Mississauga", "Thornhill", "Ottawa", "Kanata", "Montreal"]
-    g = pd.DataFrame({"geonameid": range(1, 9), "asciiname": names, "fclass": "P",
-                      "fcode": ["PPLA", "PPL", "PPLX", "PPL", "PPL", "PPLC", "PPL", "PPL"], "country": "CA",
-                      "admin1": ["08"] * 7 + ["10"], "admin2": ["", "3520", "3520", "3521", "3519", "3506", "3506", ""],
-                      "population": [2794356, 365000, 30526, 717961, 115292, 1017449, 90000, 1600000],
+    names = ["Toronto", "Etobicoke", "Annex", "Mississauga", "Thornhill", "Markham", "Ottawa", "Kanata", "Montreal"]
+    g = pd.DataFrame({"geonameid": range(1, 10), "asciiname": names, "fclass": "P",
+                      "fcode": ["PPLA", "PPL", "PPLX", "PPL", "PPL", "PPL", "PPLC", "PPL", "PPL"], "country": "CA",
+                      "admin1": ["08"] * 8 + ["10"],
+                      "admin2": ["", "3520", "3520", "3521", "3519", "3519", "3506", "3506", ""],
+                      "admin3": ["", "3520005", "", "2105", "1936", "1936", "3506008", "3506008", ""],
+                      "population": [2794356, 365000, 30526, 717961, 115292, 338503, 1017449, 90000, 1600000],
                       "lat": 43.7, "lon": -79.4})
     on = mnw.ontario(g)
-    assert sorted(on["name"]) == ["Mississauga", "Ottawa", "Toronto"]
+    assert sorted(on["name"]) == ["Markham", "Mississauga", "Ottawa", "Toronto"]
     assert (on["zone"] == "ON").all() and (on["genx_zone"] == "IESO").all()
 
 

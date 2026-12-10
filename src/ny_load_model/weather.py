@@ -100,7 +100,8 @@ def read_neighbor_weights(genx_zone: str | None = None) -> pd.DataFrame:
 
 
 def zone_temperature(cells: pd.DataFrame, weights: pd.DataFrame) -> pd.DataFrame:
-    """Each zone's temperature, the weighted mean of the temperatures at its rows' cells.
+    """Each zone's temperature: the mean of the temperatures at the cells of the zone's rows in weights, weighted by
+    their weight column (rows that share a cell add their weights).
 
     cells: hourly temperature with one column per cell, named x<x>_y<y> (the output of
     scripts/hopper/extract_tgw_cells.py). weights: rows with columns zone, x, y and weight (read_neighbor_weights).

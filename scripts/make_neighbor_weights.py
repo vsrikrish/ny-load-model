@@ -1,5 +1,5 @@
-"""Population weights for the neighbors' zone temperatures, each with its nearest TGW grid cell
-(src/ny_load_model/data/neighbor_weights.csv).
+"""Population weights for the neighbors' zone temperatures, one row per county or place with the TGW grid cell
+nearest it (src/ny_load_model/data/neighbor_weights.csv).
 
 Usage: python scripts/make_neighbor_weights.py <CenPop2010_Mean_CO.txt> <Service_Territory_2019.xlsx> \\
     <cities15000.txt> <TGW grid table> <out CSV>
@@ -17,22 +17,28 @@ any TGW file, e.g.
 x is WRF's west_east index and y its south_north index.
 
 Each row is a county (in the US) or a place (in Ontario) in one load zone, with its weight in that zone's temperature
-and the TGW cell nearest its center of population. A zone's temperature is the weighted mean over its rows of their
+and the TGW cell nearest its center of population (a county) or its GeoNames coordinates (a place). A zone's
+temperature is the weighted mean over its rows of their
 cells' temperatures (ny_load_model.weather.zone_temperature).
 
 - ISO-NE (NENG_Rest): every county in the six New England states. Maine, New Hampshire, Vermont, Connecticut and
-  Rhode Island are one load zone each. ISO-NE defines Massachusetts' three zones by town; here they are taken by
-  county, following the zones' names: NEMA (northeast Massachusetts and Boston) = Essex, Middlesex, Norfolk and
-  Suffolk; SEMA = Barnstable, Bristol, Dukes, Nantucket and Plymouth; WCMA = Berkshire, Franklin, Hampden, Hampshire
-  and Worcester. Weight: county population.
+  Rhode Island are one load zone each. ISO-NE defines Massachusetts' three zones by town, and no county list for
+  them was found, so each Massachusetts county is assigned whole to one zone by the zones' names, an approximation:
+  NEMA (northeast Massachusetts and Boston) = Essex, Middlesex, Norfolk and Suffolk; SEMA = Barnstable, Bristol,
+  Dukes, Nantucket and Plymouth; WCMA = Berkshire, Franklin, Hampden, Hampshire and Worcester. Weight: county
+  population.
 - PJM (PJM_East, PJM_Rest): each transmission zone's counties are those EIA-861 lists for its distribution utilities
-  (UTILITIES; EKPC's are its member cooperatives). Weight: county population divided by the number of zones that
-  list the county, since a county two zones share does not belong wholly to either.
-- IESO: one zone, Ontario. Statistics Canada's block-level populations could not be downloaded by script, so the
-  weights are GeoNames' populated places in Ontario, without its neighbourhood entries (feature codes PPLX and PPLL)
-  and, in the single-tier cities of Ottawa, Toronto, Hamilton and Greater Sudbury (census divisions 3506, 3520, 3525
-  and 3553), without the former municipalities listed beside the city. Thornhill, which lies in Vaughan and Markham,
-  is dropped too. Weight: place population.
+  (UTILITIES; EKPC's are its member cooperatives) in the states of STATE_FIPS, which drops Penelec's two New York
+  counties. Weight: county population divided by the number of zones that list the county; a county listed by two
+  to four zones is assumed to have its people split evenly among them. OVEC is left out: it has been a PJM zone only
+  since December 2018, and EIA-861 lists one county for it (Pike, Ohio).
+- IESO: one zone, Ontario. Statistics Canada's site returned a security-check page instead of its block-level
+  populations when downloaded by script, so the weights are GeoNames' populated places in Ontario, less three kinds
+  of entry that would count people twice: sections of populated places (feature code PPLX) and populated localities
+  (PPLL); places that share a census subdivision (GeoNames' admin3) with a larger place, such as Ottawa's former
+  municipalities, Thornhill (coded to Markham) and Bolton (in Caledon); and places in Toronto's census division
+  (3520), such as Etobicoke, which GeoNames lists beside Toronto with codes of their own (Toronto has none). Weight:
+  place population.
 
 Columns: genx_zone, zone, unit (county FIPS code, or GeoNames id), name, state (postal code, or ON), population,
 weight, lat, lon (center of population, or place), x, y, cell_km (distance to the cell's center, km).
@@ -58,9 +64,10 @@ STATE_FIPS = {"09": "CT", "10": "DE", "11": "DC", "17": "IL", "18": "IN", "21": 
               "25": "MA", "26": "MI", "33": "NH", "34": "NJ", "37": "NC", "39": "OH", "42": "PA", "44": "RI",
               "47": "TN", "50": "VT", "51": "VA", "54": "WV"}
 
-# PJM transmission zone -> (GenX zone, EIA-861 utility numbers of its distribution utilities). IPM regions:
-# PJM_East = EMAC (AECO, DPL, JCPL, PECO, PSEG, RECO) + SMAC (BGE, PEPCO); PJM_Rest = PENE (PENELEC), WMAC (METED,
-# PPL), ATSI, AP (APS), COMD (COMED), Dom (DOM) and West (AEP, DAY, DEOK, DUQ, EKPC; OVEC is left out).
+# PJM transmission zone -> (GenX zone, EIA-861 utility numbers of its distribution utilities). The zones are grouped
+# into the GenX zones' IPM regions by the regions' names (EPA's Platform v6 documentation, Table 3-1, names the
+# regions but not their zones): PJM_East = EMAC (AECO, DPL, JCPL, PECO, PSEG, RECO) + SMAC (BGE, PEPCO); PJM_Rest =
+# PENE (PENELEC), WMAC (METED, PPL), ATSI, AP (APS), COMD (COMED), Dom (DOM) and West (AEP, DAY, DEOK, DUQ, EKPC).
 EKPC_MEMBERS = [1708, 1886, 3687, 4622, 6194, 6442, 7558, 9292, 9575, 11011, 13651, 14251, 16587, 17044, 17564,
                 18498]
 UTILITIES = {
@@ -85,8 +92,7 @@ UTILITIES = {
     "DUQ": ("PJM_Rest", [5487]),
     "EKPC": ("PJM_Rest", EKPC_MEMBERS),
 }
-ONTARIO_SINGLE_TIER = {"3506": "Ottawa", "3520": "Toronto", "3525": "Hamilton", "3553": "Greater Sudbury"}
-ONTARIO_DROP = ["Thornhill"]
+TORONTO_CD = "3520"
 COLUMNS = ["genx_zone", "zone", "unit", "name", "state", "population", "weight", "lat", "lon", "x", "y", "cell_km"]
 
 
@@ -114,8 +120,9 @@ def _key(name) -> str:
 
 
 def match_county(counties: pd.DataFrame, state: str, name: str):
-    """FIPS code of the county EIA-861 names. A county of that name comes first; "X City" otherwise means the
-    independent city X (FIPS 500 and up), which the Census lists under its name alone."""
+    """FIPS code of the county EIA-861 names, or None unless exactly one county or city matches. A county of that
+    name is preferred; "X City" otherwise means the independent city X (FIPS 500 and up), which the Census lists under
+    its name alone."""
     s = counties[counties["state"] == state]
     keys = s["name"].map(_key)
     hit = s[(keys == _key(name)) & ~s["city"]]
@@ -159,9 +166,10 @@ def pjm(counties: pd.DataFrame, territory: pd.DataFrame) -> pd.DataFrame:
 
 def ontario(geonames: pd.DataFrame) -> pd.DataFrame:
     on = geonames[(geonames["country"] == "CA") & (geonames["admin1"] == "08") & (geonames["fclass"] == "P")
-                  & ~geonames["fcode"].isin(["PPLX", "PPLL"]) & ~geonames["asciiname"].isin(ONTARIO_DROP)]
-    inside = on["admin2"].isin(list(ONTARIO_SINGLE_TIER)) & ~on["asciiname"].isin(ONTARIO_SINGLE_TIER.values())
-    on = on[~inside]                                     # the city itself stays (GeoNames gives Toronto no admin2)
+                  & ~geonames["fcode"].isin(["PPLX", "PPLL"]) & (geonames["admin2"] != TORONTO_CD)]
+    coded = on["admin3"] != ""
+    largest = on[coded].sort_values("population").groupby(["admin2", "admin3"]).tail(1)
+    on = pd.concat([on[~coded], largest])
     return pd.DataFrame({"genx_zone": "IESO", "zone": "ON", "unit": on["geonameid"].astype(str),
                          "name": on["asciiname"], "state": "ON", "population": on["population"].astype(int),
                          "weight": on["population"].astype(float), "lat": on["lat"], "lon": on["lon"]})

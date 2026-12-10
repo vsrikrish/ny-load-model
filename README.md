@@ -135,11 +135,11 @@ As of 2026-12-09 the package does not read PJM's load by zone, which needs a Dat
 ("Neighboring regions' load data") describes the access request and PJM's limits on redistribution.
 
 `scripts/hopper/extract_tgw_cells.py` reads the TGW simulations' own hourly files (`tgw_wrf_<scenario>_hourly_*.nc`)
-on Hopper. The grid cells it reads, and the population weights that average them into zone temperatures
-(`neighbor_weights.csv`), come from the Census Bureau's 2010 centers of population by county
-(https://www2.census.gov/geo/docs/reference/cenpop2010/county/), EIA-861's 2019 service territories
-(https://www.eia.gov/electricity/data/eia861/), and GeoNames' `cities15000` table
-(https://download.geonames.org/export/dump/, CC BY 4.0).
+on Hopper. The table of grid cells it reads, `neighbor_weights.csv`, also holds the population weights with which
+`weather.zone_temperature` averages the cells into zone temperatures. It is built from the Census Bureau's 2010
+centers of population by county (https://www2.census.gov/geo/docs/reference/cenpop2010/county/), EIA-861's 2019
+service territories (https://www.eia.gov/electricity/data/eia861/), GeoNames' `cities15000` table
+(https://download.geonames.org/export/dump/, CC BY 4.0) and the TGW grid's coordinates.
 
 The tables shipped in `src/ny_load_model/data/` are listed with their sources in
 `src/ny_load_model/data/PROVENANCE.md`.
@@ -244,9 +244,9 @@ comments at the top of `train_tgw.sbatch` list its outputs and the environment v
 
 `scripts/hopper/extract_tgw_cells.sbatch` reads hourly 2 m temperature from each of the nine TGW experiments at the
 grid cells in `src/ny_load_model/data/neighbor_weights.csv`: those nearest the centers of population of the
-counties in ISO-NE's and PJM's load zones, and Ontario's places of more than 15,000 people. `weather.zone_temperature`
-averages them, weighted by population, into each zone's temperature, for load models of the neighboring regions,
-which this package does not yet train. The script writes one Parquet file
+counties in ISO-NE's load zones and PJM's transmission zones, and Ontario's places of more than 15,000 people.
+`weather.zone_temperature` averages them, weighted by population, into each zone's temperature. These temperatures
+are for load models of the neighboring regions, which the package does not train as of 2026-12-09. The script writes one Parquet file
 per experiment to `data/neighbors/tgw/`, from one array task per experiment. It runs from the repository root, after
 `prepare.sh`, and takes the folder that holds the experiments' folders as its argument:
 
