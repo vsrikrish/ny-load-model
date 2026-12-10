@@ -2,11 +2,12 @@
 
 Usage: python scripts/hopper/check_tgw.py <models/tgw>
 
-Reads temperature.parquet, baseline.pkl and the building models from the directory. For each weather year from the
-second year of the record (the first lacks a previous day) to the last, writes the statewide annual TWh and peak MW of
-each network to check.csv: the baseline with its year input at the last training year, and each building network at
-full adoption, with its January, February and December TWh and zone J's share. Prints 1983, 2018 and the range over
-the years, and each building network's 2018 totals against NREL's (local standard time, as in training).
+Reads temperature.parquet, baseline.pkl and the building models from the directory. For each complete weather year
+after the first year of the record (which lacks a previous day; TGW's record also ends with one hour of the year after
+its last), writes the statewide annual TWh and peak MW of each network to check.csv: the baseline with its year input
+at the last training year, and each building network at full adoption, with its January, February and December TWh
+and zone J's share. Prints 1983, 2018 and the range over the years, and each building network's 2018 totals against
+NREL's (local standard time, as in training).
 """
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ from ny_load_model.timefeatures import standard_hours
 
 out = Path(sys.argv[1])
 temp = pd.read_parquet(out / "temperature.parquet")
-years = range(temp.index.year.min() + 1, temp.index.year.max() + 1)
+years = [y for y in sorted(set(temp.index.year))[1:] if standard_hours(y).isin(temp.index).all()]
 models = {"baseline": BaselineModel.load(out / "baseline.pkl")}
 models |= {p.stem: SectorModel.load(p) for p in sorted(out.glob("*stock_up*.pkl"))}
 
