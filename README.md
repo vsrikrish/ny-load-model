@@ -122,7 +122,8 @@ Laboratory. https://doi.org/10.57931/1885756
 Jones et al. (2023, Scientific Data 10, 664, https://doi.org/10.1038/s41597-023-02485-5) describe how the
 simulations were made.
 
-For the neighboring regions, `download-isone`, `download-ieso` and `download-pjm` download historical load:
+For the neighboring regions, `download-isone`, `download-ieso`, `download-ferc714` and `download-pjm` download
+historical load:
 
 - ISO New England's SMD hourly data, one workbook a year for 2003-2019, by load zone, from the paths listed in
   `isone.py` under `https://www.iso-ne.com/static-assets/documents/`;
@@ -130,7 +131,12 @@ For the neighboring regions, `download-isone`, `download-ieso` and `download-pjm
   Demand, from 2002) and `https://reports-public.ieso.ca/public/DemandZonal/PUB_DemandZonal_<YYYY>.csv` (ten zones,
   from 2003). IESO's website terms of use (read 2026-12-09) license them for use and reproduction if each copy
   carries IESO's copyright notice and a reference to those terms;
-- PJM's hourly metered load by load area (`hrl_load_metered`) from its Data Miner API,
+- PJM's hourly total load from FERC Form 714, as the Public Utility Data Liberation project (PUDL, Catalyst
+  Cooperative) publishes it: the table `out_ferc714__hourly_planning_area_demand` of PUDL release v2026.12.0,
+  `https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/out_ferc714__hourly_planning_area_demand.parquet`
+  (161 MB), licensed under Creative Commons Attribution 4.0, which requires attribution. The PJM network is to be
+  trained on this series;
+- for checks inside the lab only, PJM's hourly metered load by load area (`hrl_load_metered`) from its Data Miner API,
   `https://api.pjm.com/api/v1/hrl_load_metered`, which needs a subscription key from `https://apiportal.pjm.com`;
   `download-pjm` reads it from the environment variable `PJM_DATAMINER_KEY`. PJM's terms allow internal use only and
   forbid redistributing the data, or anything derived from it, without a PJM membership (`docs/design.md`,
@@ -272,6 +278,7 @@ There is no separate API documentation. Each module's docstring describes what i
 | `nyiso` | download NYISO's integrated real-time actual load (palIntegrated) and convert it to hourly UTC load by zone |
 | `isone` | download ISO-NE's SMD hourly workbooks and convert them to hourly UTC load by zone |
 | `ieso` | download IESO's hourly demand reports (Ontario Demand or the ten zones) and convert them to hourly UTC load |
+| `ferc714` | download PUDL's FERC Form 714 hourly demand table and convert PJM's rows to hourly UTC total load |
 | `pjm` | download PJM's hourly metered load from Data Miner (needs a key) and convert it to hourly UTC load by transmission zone |
 | `weather` | read zonal temperature; previous-24-hour means; gap filling for station records; the neighbors' zone temperatures from TGW cells |
 | `timefeatures` | time conventions, day of week and holidays in local time (US federal or Ontario calendar), sienna_ny's 2019 calendar |
