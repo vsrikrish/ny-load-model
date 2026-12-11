@@ -10,8 +10,10 @@
 # <TGW directory> holds one folder per experiment (historical_1980_2019, rcp45cooler_2020_2059, ...).
 #
 # Writes data/neighbors/tgw/T2_cells_<experiment>.parquet: one column per distinct cell of the table, degrees C, UTC
-# hours. Each task runs on one core (two SLURM CPUs on Hopper); at most four run at once (%4), to limit simultaneous
-# reads of the shared TGW files.
+# hours. Then writes data/neighbors/tgw/T2_zones_<experiment>.parquet: each zone's population-weighted temperature
+# (`ny-load-model neighbor-temperature`), one column per zone of the table; these are the small files to copy back.
+# Each task runs on one core (two SLURM CPUs on Hopper); at most four run at once (%4), to limit simultaneous reads
+# of the shared TGW files.
 #SBATCH --job-name=tgw-cells
 #SBATCH --partition=normal
 #SBATCH --array=0-8%4
@@ -34,3 +36,6 @@ EXPERIMENT="${EXPERIMENTS[${SLURM_ARRAY_TASK_ID:-0}]}"
 .venv/bin/python scripts/hopper/extract_tgw_cells.py \
     "$TGW" "$EXPERIMENT" src/ny_load_model/data/neighbor_weights.csv \
     "data/neighbors/tgw/T2_cells_${EXPERIMENT}.parquet"
+.venv/bin/ny-load-model neighbor-temperature \
+    --cells "data/neighbors/tgw/T2_cells_${EXPERIMENT}.parquet" \
+    --out "data/neighbors/tgw/T2_zones_${EXPERIMENT}.parquet"

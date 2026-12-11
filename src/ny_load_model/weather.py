@@ -123,6 +123,23 @@ def zone_temperature(cells: pd.DataFrame, weights: pd.DataFrame) -> pd.DataFrame
     return pd.DataFrame(out, index=cells.index)
 
 
+def region_temperature(zone_temp: pd.DataFrame, genx_zone: str) -> pd.Series:
+    """One temperature for a GenX zone, or for "PJM" (PJM_East and PJM_Rest together), from its zones' temperatures
+    (zone_temperature's output for every zone in neighbor_weights.csv): the mean of the zones' temperatures weighted by
+    each zone's total weight in the table. This equals the single column zone_temperature gives with
+    read_neighbor_weights(genx_zone) for "PJM", since both are the population-weighted mean over the same rows."""
+    w = read_neighbor_weights()
+    members = POOLED.get(genx_zone, [genx_zone])
+    if not set(members) <= set(w["genx_zone"]):
+        raise ValueError(f"unknown GenX zone {genx_zone!r}")
+    by_zone = w[w["genx_zone"].isin(members)].groupby("zone")["weight"].sum()
+    missing = sorted(set(by_zone.index) - set(zone_temp.columns))
+    if missing:
+        raise ValueError(f"no temperature for zones {missing}")
+    return pd.Series(zone_temp[by_zone.index].to_numpy() @ (by_zone / by_zone.sum()).to_numpy(),
+                     index=zone_temp.index, name=genx_zone)
+
+
 def has_full_year(temp: pd.DataFrame, year: int) -> bool:
     t = temp.index
     n = int(((t.year == year) & ~((t.month == 2) & (t.day == 29))).sum())

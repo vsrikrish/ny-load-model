@@ -332,7 +332,8 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
 
    Proposed on 2026-12-11 and not yet decided: since the network needs only PJM's total, it would be trained on FERC
    Form 714's public series (`ferc714.py`) for 2014 and 2016-2019, the full years after EKPC joined in June 2013
-   except 2015. Neither the network nor the total it predicts would be derived from Data Miner, so PJM's terms would
+   except 2015. Vivek (2026-12-11) asked first to train the network on both series and compare the two over the
+   historical period and TGW's projections; `scripts/compare_pjm_sources.py` does this, inside the lab. Neither the network nor the total it predicts would be derived from Data Miner, so PJM's terms would
    not restrict sharing them; PUDL's license requires attribution. Two other public sources are shorter. EIA-930's
    PJM subregions are the same 20 transmission zones (codes AE, AEP, AP, ATSI, BC, CE, DAY, DEOK, DOM, DPL, DUQ,
    EKPC, JC, ME, PE, PEP, PL, PN, PS and RECO in EIA930_Reference_Tables.xlsx), but start on 1 July 2018, only 18

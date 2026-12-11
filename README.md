@@ -255,12 +255,26 @@ comments at the top of `train_tgw.sbatch` list its outputs and the environment v
 grid cells in `src/ny_load_model/data/neighbor_weights.csv`: those nearest the centers of population of the
 counties in ISO-NE's load zones and PJM's transmission zones, and Ontario's places of more than 15,000 people.
 `weather.zone_temperature` averages them, weighted by population, into each zone's temperature. These temperatures
-are for load models of the neighboring regions, which the package does not train as of 2026-12-09. The script writes one Parquet file
-per experiment to `data/neighbors/tgw/`, from one array task per experiment. It runs from the repository root, after
-`prepare.sh`, and takes the folder that holds the experiments' folders as its argument:
+are for load models of the neighboring regions, which the package does not train as of 2026-12-11. The script runs
+one array task per experiment, from the repository root, after `prepare.sh`, and takes the folder that holds the
+experiments' folders as its argument:
 
 ```
 sbatch scripts/hopper/extract_tgw_cells.sbatch <TGW directory>
+```
+
+Each task writes two Parquet files to `data/neighbors/tgw/`: the cells' temperatures, `T2_cells_<experiment>.parquet`,
+and the 29 zones' temperatures, `T2_zones_<experiment>.parquet` (`ny-load-model neighbor-temperature`). The zone files
+are the ones to copy back for training.
+
+`scripts/compare_pjm_sources.py` trains PJM's network three ways, on the sum of Data Miner's 20 zones (2014-2019, and
+2014 and 2016-2019) and on FERC Form 714's PJM total (2014 and 2016-2019), and writes each network's hourly
+predictions for every TGW experiment, with annual energy and peaks, to the folder it is given. Because it uses Data
+Miner's data, its outputs are for use inside the lab only and go under `data/`:
+
+```
+python scripts/compare_pjm_sources.py data/neighbors/tgw data/pjm/load_2002_2019.parquet \
+    data/ferc714/pjm_2006_2019.parquet data/pjm/compare
 ```
 
 ## Contribution Guidelines

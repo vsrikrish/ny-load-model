@@ -1,6 +1,7 @@
 """Command line: ny-load-model <command> --help for each command's options."""
 import argparse
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -9,7 +10,7 @@ from .baseline import BaselineModel
 from .build import build
 from .buildings import SectorModel
 from .timefeatures import SIENNA_YEAR, standard_hours
-from .weather import read_zonal_temperature
+from .weather import read_neighbor_weights, read_zonal_temperature, zone_temperature
 
 
 def years_arg(s: str) -> list[int]:
@@ -65,6 +66,12 @@ def main(argv=None):
     a.add_argument("--raw-dir", required=True)
     a.add_argument("--out", required=True, help="hourly load by zone, .parquet or .csv")
     a.add_argument("--pause", type=float, default=10.0, help="seconds between requests to PJM (default 10)")
+
+    a = sub.add_parser("neighbor-temperature", help="average a file of TGW cell temperatures "
+                                                    "(scripts/hopper/extract_tgw_cells.py) into the temperature of "
+                                                    "every zone in neighbor_weights.csv")
+    a.add_argument("--cells", required=True, help="cell temperatures, .parquet")
+    a.add_argument("--out", required=True, help="zone temperatures, .parquet")
 
     a = sub.add_parser("download-ferc714", help="download PUDL's FERC Form 714 hourly demand table and write PJM's "
                                                 "hourly UTC total load (public data)")
@@ -135,6 +142,11 @@ def main(argv=None):
             load = pjm.prepare(args.raw_dir, first, last)
         load.to_parquet(args.out) if args.out.endswith(".parquet") else load.to_csv(args.out)
         print(f"{args.out}: {len(load):,} hours; missing hours by zone: {load.isna().sum().to_dict()}")
+    elif args.command == "neighbor-temperature":
+        zones = zone_temperature(pd.read_parquet(args.cells), read_neighbor_weights()).astype("float32")
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        zones.to_parquet(args.out, compression="zstd")
+        print(f"{args.out}: {len(zones):,} hours, {zones.shape[1]} zones")
     elif args.command == "download-stock":
         up = args.upgrade or buildings.DEFAULT_UPGRADE[args.stock]
         paths = buildings.download_aggregates(args.stock, up, args.cache_dir)
