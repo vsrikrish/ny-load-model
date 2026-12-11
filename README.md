@@ -134,7 +134,8 @@ historical load:
 - PJM's hourly total load from FERC Form 714, as the Public Utility Data Liberation project (PUDL, Catalyst
   Cooperative) publishes it: the table `out_ferc714__hourly_planning_area_demand` of PUDL release v2026.12.0,
   `https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/out_ferc714__hourly_planning_area_demand.parquet`
-  (161 MB), licensed under Creative Commons Attribution 4.0. The PJM network trains on this series;
+  (161 MB), licensed under Creative Commons Attribution 4.0, which requires attribution. The PJM network is to be
+  trained on this series;
 - for checks inside the lab only, PJM's hourly metered load by load area (`hrl_load_metered`) from its Data Miner API,
   `https://api.pjm.com/api/v1/hrl_load_metered`, which needs a subscription key from `https://apiportal.pjm.com`;
   `download-pjm` reads it from the environment variable `PJM_DATAMINER_KEY`. PJM's terms allow internal use only and

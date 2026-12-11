@@ -1,19 +1,20 @@
 """PJM's hourly total load from FERC Form 714: download and preparation.
 
 FERC Form 714 (Annual Electric Balancing Authority Area and Planning Area Report) includes each planning area's hourly
-demand. FERC publishes the filings; Catalyst Cooperative's Public Utility Data Liberation project (PUDL) publishes them
-as one table, `out_ferc714__hourly_planning_area_demand`, under the Creative Commons Attribution 4.0 license. `download`
-fetches that table from PUDL's release v2026.12.0 (161 MB), and `prepare` takes PJM's rows (FERC respondent 230, PJM
-Interconnection, LLC) and their `demand_reported_mwh`.
+demand. FERC publishes the filings; Catalyst Cooperative's Public Utility Data Liberation project (PUDL) publishes their
+hourly demand as one table, `out_ferc714__hourly_planning_area_demand`, under the Creative Commons Attribution 4.0
+license, which requires attribution. `download` fetches that table from PUDL's release v2026.12.0 (161 MB), and
+`prepare` takes PJM's rows (FERC respondent 230, PJM Interconnection, LLC) and their `demand_reported_mwh`.
 
-PUDL converts each hour to UTC as Eastern Standard Time. Compared with the sum of the 20 transmission zones in PJM's
-own metered load (`pjm.py`, used inside the lab only), that conversion is right through 2015. From 2016 the hours are
-in prevailing Eastern time: in daylight saving time PUDL's hours are one hour late. `prepare` therefore reads the 2016
-and later hours as prevailing Eastern time. The two hours that time does not have, or has twice, on the days the
-clocks change are dropped and then interpolated. Read this way, the mean absolute difference from the 20 zones' sum is
-0.5 MW in 2014, 0.2 MW in 2016, 1 MW in 2017, 29 MW in 2018 (from May 2018, the one month that differs) and 43 MW in
-2019, which is OVEC (in PJM from 1 December 2018 and not one of the 20 zones). In January to May 2015 the series is
-about 17% below the zones' sum and in October 2015 it also differs, so 2015 should not be used.
+PUDL converts each hour to UTC as Eastern Standard Time. PUDL's hours are right through 2015, but from 2016 PJM's hours
+are in prevailing Eastern time, so in daylight saving time PUDL's hours are one hour late: in July 2016 and July 2017
+they match EIA-930's PJM demand, which EIA gives in UTC, best when moved one hour earlier, and in January 2017 as they
+are. `prepare` therefore reads the 2016 and later hours as prevailing Eastern time. On the day the clocks go forward,
+the row for 02:00, which prevailing time does not have, is dropped. On the day they go back, the row for 01:00, which
+prevailing time has twice, is dropped, and the two UTC hours it could belong to are interpolated. Read this way, the
+series matches PJM's own metered load by transmission zone (`pjm.py`, checked inside the lab), apart from May 2018 and
+OVEC's load from 1 December 2018, when OVEC joined PJM. In January to May 2015 the monthly totals are 6% to 21% below
+the same months of 2014 and 2016, and October 2015 is also low, so 2015 should not be used.
 """
 import urllib.request
 from pathlib import Path

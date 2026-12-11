@@ -68,7 +68,8 @@ def main(argv=None):
 
     a = sub.add_parser("download-ferc714", help="download PUDL's FERC Form 714 hourly demand table and write PJM's "
                                                 "hourly UTC total load (public data)")
-    a.add_argument("--years", type=years_arg, required=True, help="e.g. 2014-2019 (do not train on 2015)")
+    a.add_argument("--years", type=years_arg, required=True,
+                   help="e.g. 2006-2019; the PJM network is to be trained on 2014 and 2016-2019")
     a.add_argument("--raw-dir", required=True)
     a.add_argument("--out", required=True, help="hourly load, .parquet or .csv")
 

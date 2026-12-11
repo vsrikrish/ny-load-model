@@ -7,8 +7,8 @@ time in UTC, T2C in degrees C). This package reads those files; extracting them 
 
 For the neighboring regions, scripts/hopper/extract_tgw_cells.py extracts TGW's temperature at the grid cells in the
 packaged table `neighbor_weights.csv`, and `zone_temperature` averages them into each load zone's temperature with
-the table's population weights. PJM's network models PJM's total load, so its temperature averages all of PJM's
-zones (`read_neighbor_weights("PJM")`).
+the table's population weights. PJM's network models PJM's total load, so its temperature is the population-weighted
+mean over all 20 transmission zones (`read_neighbor_weights("PJM")`).
 """
 from importlib import resources
 from pathlib import Path

@@ -14,7 +14,7 @@ Eastern time). `prepare` therefore assigns each row to a zone by its load area (
 areas. Some load areas are split or renamed. On 1 June 2015 AEP is split into AEPAPT, AEPIMP, AEPKPT and AEPOPT (one
 per operating company), PEP into PEPCO and SMECO, and DPL into DPLCO and EASTON. On 1 January 2017 AE is renamed AECO,
 and from 1 June 2017 VMEU is reported as a load area of its own. RTO (PJM's total) is left out, and so is OVEC (in PJM
-from 1 December 2018; 0.4 TWh in 2019), whose data are too short to train on.
+from 1 December 2018), whose data are too short to train on.
 
 The API needs a subscription key from apiportal.pjm.com, read from the environment variable PJM_DATAMINER_KEY and
 sent in the Ocp-Apim-Subscription-Key header; this module neither prints it nor writes it to disk.
