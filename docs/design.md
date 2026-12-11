@@ -256,7 +256,8 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
   and data contained in Data Miner is for internal use only and redistribution of information and or data contained
   in or derived from Data Miner is strictly prohibited without a PJM membership". Networks trained on PJM's load,
   and the series they predict, are derived from it, so without PJM's permission or a membership they cannot be
-  archived with a paper. Zones joined PJM at different times (ComEd 1 May 2004; AEP and Dayton 1 October 2004;
+  archived with a paper. The PJM network therefore trains on FERC Form 714's public series (below), and Data Miner
+  is used only inside the lab, to check it. Zones joined PJM at different times (ComEd 1 May 2004; AEP and Dayton 1 October 2004;
   Duquesne 1 January 2005; Dominion 1 May 2005; ATSI 1 June 2011; DEOK 1 January 2012; EKPC 1 June 2013, per the
   Independent Market Monitor's 2019 State of the Market report, Appendix A), and in Data Miner each of these zones'
   data starts at midnight Eastern time on its date. PUDL's FERC Form 714 tables publish PJM's hourly total load from 2006, but not by zone.
@@ -270,6 +271,15 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
   PJM_East's zones, 589.5 TWh in PJM_Rest's and 0.4 TWh in OVEC, which is left out (its data start in December
   2018). The share of rows with `is_verified` false (the guide's "Company Verified" field) is under 2% in each year
   through 2015 and between 5.6% and 11.0% in 2016-2019.
+- PJM, public total: `ferc714.py` reads PJM's hourly demand from FERC Form 714 as PUDL publishes it (release
+  v2026.12.0, Creative Commons Attribution 4.0). PUDL converts the hours to UTC as Eastern Standard Time, but from
+  2016 they are in prevailing Eastern time, and `prepare` reads them so. Read this way, the series equals the sum of
+  Data Miner's 20 zones: the mean absolute difference is 0.5 MW in 2014, 0.2 MW in 2016, 1 MW in 2017 and 29 MW in
+  2018, all of it in May, and the series is 43 MW higher in 2019, which is OVEC's load. In January to May 2015 it is
+  about 17% below the zones' sum, and in October 2015 it also differs, so 2015 is not used. PJM's total grows from
+  694.6 TWh in 2006 to 791.1 TWh in 2013 as zones join, and is 787.2 TWh in 2019. EIA-930's PJM demand, public from
+  July 2015, has the right hours but is on average 1.6 GW (2%) above the zones' sum, and the difference varies from
+  about 0.2 to 5 GW (1st to 99th percentile).
 - Temperature: each zone's temperature is the population-weighted mean of TGW's hourly 2 m temperature at the cells
   in `neighbor_weights.csv` (`weather.zone_temperature`). Vivek (2026-12-09) chose county populations as weights.
   Each US county's temperature is taken at the TGW cell nearest its 2010 center of population. ISO-NE defines its
@@ -312,33 +322,21 @@ The GenX case's neighbor zones are NENG_Rest (all of ISO-NE), PJM_East (IPM regi
    behind-the-meter solar installed by 2019 (not yet checked against a NYISO source). sienna_ny also subtracts its
    distributed solar from load (`FULL_SIMULATION.jl`), so some of that solar may be counted twice.
 8. Neighbor load models. Vivek decided on 2026-12-10:
-   - One baseline network per GenX zone. The network drops any hour in which one of its zones is missing, so each
-     trains on the full calendar years in which all its zones have load: NENG_Rest 2004-2019, IESO 2003-2019,
-     PJM_East 2003-2019 (RECO starts in March 2002) and PJM_Rest 2014-2019 (EKPC starts in June 2013). In Eastern
-     time, the first full year of each PJM zone's data is 2002 for METED, PENELEC, PPL and every PJM_East zone but
-     RECO; 2003 for RECO and APS; 2005 for AEP, COMED, DAY and DUQ; 2006 for DOM; 2012 for ATSI and DEOK; and 2014
-     for EKPC.
-   - Gap filling stays as it is: among the neighbors, pandas' partial filling of a gap longer than 3 hours touches
-     only 3 hours (RECO, 27 March 2002), all before PJM_East's training years. Rows with `is_verified` false are used
-     as they are.
-   - PJM's data: while the work is internal, the PJM networks train on Data Miner's load, and only the code would be
-     archived. That is not enough: the simulations could not be rerun from the archive, and the trained networks are
-     meant to be shared. Vivek is asking PJM whether the trained PJM networks may be shared, with collaborators and in
-     public repositories and archives, and whether the series they predict and the paper's figures may be published.
-     Until PJM answers, the PJM networks and series stay within the lab. The guide (p. 5) says that publishing the
-     data or making derivatives of it needs a PJM membership, an Associate Membership at least, and gives
-     accountmanager@pjm.com for non-member access. Vivek ruled out a membership, whose fee recurs every year. A
-     synthetic series fitted to PJM's load would itself be derived from Data Miner.
+   - One baseline network each for NENG_Rest, IESO and PJM. A network drops any hour in which one of its zones is
+     missing, so it trains on the full calendar years in which all its zones have load: NENG_Rest 2004-2019 and IESO
+     2003-2019.
+   - PJM's network models PJM's total load with one temperature, the population-weighted mean over all 20
+     transmission zones (`weather.read_neighbor_weights("PJM")`), and day of week and holidays in Eastern time. It only
+     needs to be a reasonable constraint on what happens in New York. How its load is split between PJM_East and
+     PJM_Rest is decided with the scaling to GenX's demand.
+   - Gap filling stays as it is.
+   - No PJM membership, which the Data Miner API guide (p. 5) requires for publishing the data or derivatives of it:
+     its fee recurs every year.
 
-     If PJM will not allow sharing without a membership, the PJM networks are retrained on public data. EIA-930's
-     PJM subregions are the same 20 transmission zones (codes AE, AEP, AP, ATSI, BC, CE, DAY, DEOK, DOM, DPL, DUQ,
-     EKPC, JC, ME, PE, PEP, PL, PN, PS and RECO in EIA930_Reference_Tables.xlsx), but their hourly demand starts on
-     1 July 2018, only 18 months before TGW's historical run ends. Two options:
-     - One network for PJM's total load, trained on TGW for 2014-2019, the years PJM_Rest already uses, with the
-       total from FERC Form 714 (EIA-930's PJM total starts in July 2015). EIA-930's subregions then split it into PJM_East and PJM_Rest. This
-       keeps TGW for training, but both parts get the same temperature response.
-     - PJM_East and PJM_Rest networks trained on EIA-930's subregions from July 2018 to the present, with a
-       reanalysis temperature such as ERA5, and TGW bias-corrected to that reanalysis before it drives them. This
-       keeps the two regions apart, but unlike the NY networks it does not train on TGW.
-
-     While the work is internal, either option can be compared with the networks trained on Data Miner's zones.
+   Since the network needs only PJM's total, it trains on FERC Form 714's public series (`ferc714.py`) for 2014 and
+   2016-2019: the full years after EKPC joined in June 2013, without 2015. Neither the network nor the series it
+   predicts is derived from Data Miner, so both can be shared without asking PJM. Two other public sources are
+   shorter. EIA-930's PJM subregions are the same 20 transmission zones (codes AE, AEP, AP, ATSI, BC, CE, DAY, DEOK,
+   DOM, DPL, DUQ, EKPC, JC, ME, PE, PEP, PL, PN, PS and RECO in EIA930_Reference_Tables.xlsx), but start on 1 July
+   2018, only 18 months before TGW's historical run ends. EIA-930's PJM total starts in July 2015 and measures more
+   than PJM's metered load ("Neighboring regions' load data").

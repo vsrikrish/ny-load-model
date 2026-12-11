@@ -7,7 +7,8 @@ time in UTC, T2C in degrees C). This package reads those files; extracting them 
 
 For the neighboring regions, scripts/hopper/extract_tgw_cells.py extracts TGW's temperature at the grid cells in the
 packaged table `neighbor_weights.csv`, and `zone_temperature` averages them into each load zone's temperature with
-the table's population weights.
+the table's population weights. PJM's network models PJM's total load, so its temperature averages all of PJM's
+zones (`read_neighbor_weights("PJM")`).
 """
 from importlib import resources
 from pathlib import Path
@@ -18,6 +19,7 @@ import pandas as pd
 from .timefeatures import ZONES
 
 PREVIOUS_HOURS = 24
+POOLED = {"PJM": ["PJM_East", "PJM_Rest"]}      # one temperature for a network of several GenX zones' total load
 
 
 def read_zonal_temperature(path, var: str = "T2C", zones=ZONES) -> pd.DataFrame:
@@ -90,10 +92,14 @@ def weighted(temp: pd.DataFrame, weights: pd.Series) -> pd.Series:
 
 def read_neighbor_weights(genx_zone: str | None = None) -> pd.DataFrame:
     """The packaged population weights for the neighbors' zone temperatures (scripts/make_neighbor_weights.py), for
-    every GenX zone or for one of NENG_Rest, PJM_East, PJM_Rest and IESO."""
+    every GenX zone or for one of NENG_Rest, PJM_East, PJM_Rest and IESO. "PJM" gives the rows of PJM_East and
+    PJM_Rest with their zone set to PJM, so that zone_temperature averages all 20 transmission zones by population
+    into one temperature, for the network of PJM's total load."""
     w = pd.read_csv(resources.files("ny_load_model").joinpath("data", "neighbor_weights.csv"), dtype={"unit": str})
     if genx_zone is None:
         return w
+    if genx_zone in POOLED:
+        return w[w["genx_zone"].isin(POOLED[genx_zone])].assign(zone=genx_zone).reset_index(drop=True)
     if genx_zone not in set(w["genx_zone"]):
         raise ValueError(f"unknown GenX zone {genx_zone!r}; the table has {sorted(set(w['genx_zone']))}")
     return w[w["genx_zone"] == genx_zone].reset_index(drop=True)
