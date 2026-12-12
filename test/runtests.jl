@@ -182,3 +182,5 @@ end
         @test !M.has_full_year(temp[1:end-1, :], 2016)
     end
 end
+
+include("readers.jl")
