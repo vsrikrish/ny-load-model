@@ -196,6 +196,47 @@ ny-load-model` and `uv add --editable --no-workspace ./ny-load-model` in that pr
 
 On its own, from this repository's root: `uv sync`, then `uv run pytest` to run the tests.
 
+### Julia version
+
+The package is being ported to Julia as `NYLoadModel` (`Project.toml`, `src/*.jl`, and its tests in `test/`; the
+Python tests are in `tests/`), one module at a time. The Julia version has the calendar inputs (`src/timefeatures.jl`)
+and the temperature functions (`src/weather.jl`). The networks and the commands under Getting Started are in the
+Python package only, and the Julia modules are checked against it. In the parity check below:
+- the calendar features are identical for every hour from 1980 to 2100 in New York, Toronto and Chicago time;
+- holiday dates are identical from 1950 to 2150;
+- on synthetic temperature series, gap filling, previous-24-hour means and zone and region temperatures differ from
+  Python's by less than 1e-14 °C.
+
+The Julia version needs Julia 1.12 or later. The versions below are those in `Manifest.toml`.
+
+| Package | Version | Repository Link | DOI |
+|---|---|---|---|
+| CSV.jl | 1.3.0 | [JuliaData/CSV.jl](https://github.com/JuliaData/CSV.jl) | -- |
+| DataFrames.jl | 1.8.3 | [JuliaData/DataFrames.jl](https://github.com/JuliaData/DataFrames.jl) | [10.18637/jss.v107.i04](https://doi.org/10.18637/jss.v107.i04) |
+| Parquet2.jl | 0.2.37 | [ExpandingMan/Parquet2.jl](https://gitlab.com/ExpandingMan/Parquet2.jl) | -- |
+| TimeZones.jl | 1.23.0 | [JuliaTime/TimeZones.jl](https://github.com/JuliaTime/TimeZones.jl) | -- |
+
+By default, TimeZones.jl computes time zone transitions only through 2037. For a later hour, `local_time` takes the UTC
+offset at the same date and time in the latest year before 2038 with the same calendar (1 January on the same weekday,
+and a leap year exactly when the hour's year is one). Python's zoneinfo instead applies each zone's latest daylight
+saving rule to every year after 2037. For New York, Toronto and Chicago the two give the same offset for every hour
+from 2038 to 2100.
+
+To install the Julia version and run its tests, from the repository root:
+
+```
+julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+```
+
+The scripts in `test/parity/` run the parity check. `write_python.py` writes synthetic inputs and the Python package's
+outputs to a directory. `compare.jl` computes the same quantities in Julia from those inputs, and stops with an error
+if a calendar feature or holiday date differs or a temperature differs by more than 1e-10 °C.
+
+```
+uv run python test/parity/write_python.py <directory>
+julia --project=. test/parity/compare.jl <directory>
+```
+
 ## Getting Started
 
 Each command has `--help`. These commands build sienna_ny's files from acorn-julia's historical TGW temperatures:
