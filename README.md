@@ -199,13 +199,18 @@ On its own, from this repository's root: `uv sync`, then `uv run pytest` to run 
 ### Julia version
 
 The package is being ported to Julia as `NYLoadModel` (`Project.toml`, `src/*.jl`, and its tests in `test/`; the
-Python tests are in `tests/`), one module at a time. The Julia version has the calendar inputs (`src/timefeatures.jl`)
-and the temperature functions (`src/weather.jl`). The networks and the commands under Getting Started are in the
-Python package only, and the Julia modules are checked against it. In the parity check below:
+Python tests are in `tests/`), one module at a time. The Julia version has the calendar inputs (`src/timefeatures.jl`),
+the temperature functions (`src/weather.jl`), and the downloads and readers of historical load (`src/nyiso.jl`,
+`src/isone.jl`, `src/ieso.jl`, `src/pjm.jl` and `src/ferc714.jl`, one module each). It reads ISO-NE's `.xlsx`
+workbooks (2017-2019) but not the legacy `.xls` ones (2003-2016). The networks and the commands under Getting Started
+are in the Python package only, and the Julia modules are checked against it. In the parity checks below:
 - the calendar features are identical for every hour from 1980 to 2100 in New York, Toronto and Chicago time;
 - holiday dates are identical from 1950 to 2150;
 - on synthetic temperature series, gap filling, previous-24-hour means and zone and region temperatures differ from
-  Python's by less than 1e-14 °C.
+  Python's by less than 1e-14 °C;
+- from the same raw files (NYISO 2002-2019, ISO-NE 2017-2019, IESO's Ontario and zonal reports and the FERC 714
+  table), each reader gives the same hours and missing hours as Python's, and loads that differ by less than 1e-12 MW.
+  The PJM reader was checked the same way, inside the lab, on PJM's Data Miner files.
 
 The Julia version needs Julia 1.12 or later. The versions below are those in `Manifest.toml`.
 
@@ -213,8 +218,15 @@ The Julia version needs Julia 1.12 or later. The versions below are those in `Ma
 |---|---|---|---|
 | CSV.jl | 1.3.0 | [JuliaData/CSV.jl](https://github.com/JuliaData/CSV.jl) | -- |
 | DataFrames.jl | 1.8.3 | [JuliaData/DataFrames.jl](https://github.com/JuliaData/DataFrames.jl) | [10.18637/jss.v107.i04](https://doi.org/10.18637/jss.v107.i04) |
+| JSON.jl | 1.13.4 | [JuliaIO/JSON.jl](https://github.com/JuliaIO/JSON.jl) | -- |
 | Parquet2.jl | 0.2.37 | [ExpandingMan/Parquet2.jl](https://gitlab.com/ExpandingMan/Parquet2.jl) | -- |
 | TimeZones.jl | 1.23.0 | [JuliaTime/TimeZones.jl](https://github.com/JuliaTime/TimeZones.jl) | -- |
+| URIs.jl | 1.7.3 | [JuliaWeb/URIs.jl](https://github.com/JuliaWeb/URIs.jl) | -- |
+| XLSX.jl | 0.13.5 | [JuliaData/XLSX.jl](https://github.com/JuliaData/XLSX.jl) | -- |
+| ZipArchives.jl | 2.6.1 | [JuliaIO/ZipArchives.jl](https://github.com/JuliaIO/ZipArchives.jl) | -- |
+
+JSON.jl parses the Data Miner API's responses and URIs.jl encodes its queries, XLSX.jl reads ISO-NE's `.xlsx`
+workbooks, and ZipArchives.jl reads NYISO's monthly zips.
 
 By default, TimeZones.jl computes time zone transitions only through 2037. For a later hour, `local_time` takes the UTC
 offset at the same date and time in the latest year before 2038 with the same calendar (1 January on the same weekday,
@@ -235,6 +247,18 @@ if a calendar feature or holiday date differs or a temperature differs by more t
 ```
 uv run python test/parity/write_python.py <directory>
 julia --project=. test/parity/compare.jl <directory>
+```
+
+For the readers, `write_readers_python.py` writes the Python readers' tables from a directory with one folder per
+source (`nyiso`, `isone`, `ieso`, `ferc714`, `pjm`), each the folder given to that source's download command as
+`--zip-dir` or `--raw-dir`. `compare_readers.jl` reads the same files with the Julia readers, compares each table the
+Python script wrote, and stops with an error if the hours or missing hours differ or a load differs by more than
+1e-9 MW. To write only some sources' tables, list them after the output directory. The tables made from PJM's Data
+Miner files, and the lines the two scripts print for them, must stay in the lab (see Data reference).
+
+```
+uv run python test/parity/write_readers_python.py data <directory> [nyiso isone ieso ferc714 pjm]
+julia --project=. test/parity/compare_readers.jl data <directory>
 ```
 
 ## Getting Started
