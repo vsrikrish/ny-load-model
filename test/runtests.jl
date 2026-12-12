@@ -137,6 +137,19 @@ end
             println(io, "2000-01-01T05:00:00-05:00,", join(1:11, ","))
         end
         @test M.read_zonal_temperature(wide).time == [DateTime(2000, 1, 1, 10)]
+        # times with no offset, as acorn-julia writes them, which CSV.jl does not read as strings
+        for stamp in ("2000-01-01T05:00:00", "2000-01-01 05:00:00")
+            open(wide, "w") do io
+                println(io, "time,", join(M.ZONES, ","))
+                println(io, stamp, ",", join(1:11, ","))
+            end
+            @test M.read_zonal_temperature(wide).time == [DateTime(2000, 1, 1, 5)]
+            open(long, "w") do io
+                println(io, "zone,time,T2C")
+                println(io, join(("$z,$stamp,1.5" for z in M.ZONES), "\n"))
+            end
+            @test M.read_zonal_temperature(long).time == [DateTime(2000, 1, 1, 5)]
+        end
         @test_throws ArgumentError M.read_zonal_temperature(wide; zones=["A", "Z"])
     end
 
