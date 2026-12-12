@@ -61,3 +61,17 @@ function at_times(df::AbstractDataFrame, times::AbstractVector{DateTime})
     end
     return out
 end
+
+"""
+    lookback_rows(df, times; hours=PREVIOUS_HOURS)
+
+The rows of `df` that `previous_mean` needs for the values at `times`: from `hours` rows before the first of `times`
+to the last of them. `previous_mean` looks back over rows, not hours, so its values at `times` are the same from these
+rows as from all of `df`. With `df.time` not sorted, all of `df`.
+"""
+function lookback_rows(df::AbstractDataFrame, times::AbstractVector{DateTime}; hours::Integer=PREVIOUS_HOURS)
+    (isempty(times) || !issorted(df.time)) && return df
+    first_row = searchsortedfirst(df.time, minimum(times))
+    last_row = searchsortedlast(df.time, maximum(times))
+    return df[max(1, first_row - hours):last_row, :]
+end

@@ -192,8 +192,9 @@ previous day) for the hours `times` (default: all of `time`), after a `time` col
 function building_features(time::AbstractVector{DateTime}, t2c::AbstractVector{<:Real}; times=nothing,
                            calendar_year=nothing)
     frame = DataFrame("time" => collect(time), "T2C" => Float64.(t2c))
+    times = times === nothing ? copy(frame.time) : collect(times)
+    frame = lookback_rows(frame, times)
     frame.T24 = previous_mean(frame).T2C
-    times = times === nothing ? frame.time : collect(times)
     X = at_times(frame, times)
     cal = calendar_features(calendar_year === nothing ? times : same_position(times, calendar_year))
     return hcat(DataFrame("time" => times), select(cal, Not("time")), select(X, Not("time")))
