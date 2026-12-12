@@ -43,3 +43,21 @@ function wide(long::AbstractDataFrame, value::AbstractString; combine=nothing, c
     out = unstack(agg, "time", "zone", value)
     return select(out, "time", [c for c in columns if c in names(out)])
 end
+
+"""
+    at_times(df, times)
+
+The rows of `df` (a table with a `time` column) at `times`, in that order, with NaN in every value column where `df`
+has no row for a time (as pandas' `reindex` does).
+"""
+function at_times(df::AbstractDataFrame, times::AbstractVector{DateTime})
+    pos = Dict(t => i for (i, t) in enumerate(df.time))
+    rows = [get(pos, t, 0) for t in times]
+    out = DataFrame("time" => collect(times))
+    for c in names(df)
+        c == "time" && continue
+        x = Float64.(coalesce.(df[!, c], NaN))
+        out[!, c] = [r == 0 ? NaN : x[r] for r in rows]
+    end
+    return out
+end

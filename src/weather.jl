@@ -24,6 +24,18 @@ function read_table(path)
     return disallowmissing!(df; error=false)
 end
 
+"""Write `df` to a .parquet (zstd-compressed) or .csv file, making its directory if needed, and return the path. In a
+CSV file, times are written as 2019-01-01 05:00:00, with no offset."""
+function write_table(path::AbstractString, df::AbstractDataFrame)
+    mkpath(dirname(abspath(path)))
+    if endswith(lowercase(path), ".parquet")
+        Parquet2.writefile(path, df; compression_codec=Dict(c => :zstd for c in names(df)))
+    else
+        CSV.write(path, df; dateformat="yyyy-mm-dd HH:MM:SS")
+    end
+    return path
+end
+
 const OFFSET_RE = r"(Z|[+-]\d\d:?\d\d)$"
 
 """A time as a UTC `DateTime`. A `DateTime`, a `Date` (at 00:00) and a string with no offset are taken as UTC; a

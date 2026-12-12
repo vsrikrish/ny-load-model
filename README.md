@@ -199,23 +199,39 @@ On its own, from this repository's root: `uv sync`, then `uv run pytest` to run 
 ### Julia version
 
 The package is being ported to Julia as `NYLoadModel` (`Project.toml`, `src/*.jl`, and its tests in `test/`; the
-Python tests are in `tests/`), one module at a time. The Julia version has the calendar inputs (`src/timefeatures.jl`),
-the temperature functions (`src/weather.jl`), and the downloads and readers of historical load (`src/nyiso.jl`,
-`src/isone.jl`, `src/ieso.jl`, `src/pjm.jl` and `src/ferc714.jl`, one module each). It reads ISO-NE's `.xlsx`
-workbooks (2017-2019) but not the legacy `.xls` ones (2003-2016). The networks and the commands under Getting Started
-are in the Python package only, and the Julia modules are checked against it. In the parity checks below:
+Python tests are in `tests/`), one module at a time. The Julia version has:
+- the calendar inputs (`src/timefeatures.jl`) and the temperature functions (`src/weather.jl`);
+- the downloads and readers of historical load (`src/nyiso.jl`, `src/isone.jl`, `src/ieso.jl`, `src/pjm.jl` and
+  `src/ferc714.jl`, one module each). They read ISO-NE's `.xlsx` workbooks (2017-2019) but not the legacy `.xls` ones
+  (2003-2016);
+- prediction with the baseline and building networks (`src/networks.jl`, `src/baseline.jl`, `src/buildings.jl`,
+  `src/models.jl`), and the NREL downloads and readers (`src/buildings.jl`);
+- the allocation to buses, the electrification levels, the sienna_ny files and the build (`src/allocation.jl`,
+  `src/levels.jl`, `src/sienna.jl`, `src/build.jl`);
+- every `ny-load-model` command except `train-baseline` and `train-buildings` (`src/cli.jl`).
+
+Training the networks is in the Python package only. `scripts/export_networks.py` writes a trained model's networks
+to a `.network.json` file, which the Julia version loads. The Julia modules are checked against the Python package.
+In the parity checks below:
 - the calendar features are identical for every hour from 1980 to 2100 in New York, Toronto and Chicago time;
 - holiday dates are identical from 1950 to 2150;
 - on synthetic temperature series, gap filling, previous-24-hour means and zone and region temperatures differ from
   Python's by less than 1e-14 °C;
 - from the same raw files (NYISO 2002-2019, ISO-NE 2017-2019, IESO's Ontario and zonal reports and the FERC 714
   table), each reader gives the same hours and missing hours as Python's, and loads that differ by less than 1e-12 MW.
-  The PJM reader was checked the same way, inside the lab, on PJM's Data Miner files.
+  The PJM reader was checked the same way, inside the lab, on PJM's Data Miner files;
+- from NREL's files for ResStock upgrade 1 and ComStock upgrades 31 and 32, the hourly increases differ from Python's
+  by less than 1e-10 MW and the county tables by less than 1e-8 MWh;
+- with the exported networks of the baseline, ResStock upgrade 1 and ComStock upgrade 32 models, the build writes
+  files with the same rows, columns and labels as Python's; series differ by less than 1e-11 MW and config values by
+  less than 1e-8 MWh. This holds both for the models trained on airport temperatures, built for weather years 2012
+  and 2016, and for those trained on TGW temperatures, built for 1983 and 2019.
 
 The Julia version needs Julia 1.12 or later. The versions below are those in `Manifest.toml`.
 
 | Package | Version | Repository Link | DOI |
 |---|---|---|---|
+| ArgParse.jl | 1.2.0 | [carlobaldassi/ArgParse.jl](https://github.com/carlobaldassi/ArgParse.jl) | -- |
 | CSV.jl | 1.3.0 | [JuliaData/CSV.jl](https://github.com/JuliaData/CSV.jl) | -- |
 | DataFrames.jl | 1.8.3 | [JuliaData/DataFrames.jl](https://github.com/JuliaData/DataFrames.jl) | [10.18637/jss.v107.i04](https://doi.org/10.18637/jss.v107.i04) |
 | JSON.jl | 1.13.4 | [JuliaIO/JSON.jl](https://github.com/JuliaIO/JSON.jl) | -- |
@@ -225,8 +241,9 @@ The Julia version needs Julia 1.12 or later. The versions below are those in `Ma
 | XLSX.jl | 0.13.5 | [JuliaData/XLSX.jl](https://github.com/JuliaData/XLSX.jl) | -- |
 | ZipArchives.jl | 2.6.1 | [JuliaIO/ZipArchives.jl](https://github.com/JuliaIO/ZipArchives.jl) | -- |
 
-JSON.jl parses the Data Miner API's responses and URIs.jl encodes its queries, XLSX.jl reads ISO-NE's `.xlsx`
-workbooks, and ZipArchives.jl reads NYISO's monthly zips.
+ArgParse.jl reads the command line. JSON.jl reads and writes the `.network.json` files and parses the Data Miner API's
+responses, URIs.jl encodes the API's queries, XLSX.jl reads ISO-NE's `.xlsx` workbooks, and ZipArchives.jl reads
+NYISO's monthly zips.
 
 By default, TimeZones.jl computes time zone transitions only through 2037. For a later hour, `local_time` takes the UTC
 offset at the same date and time in the latest year before 2038 with the same calendar (1 January on the same weekday,
@@ -238,6 +255,18 @@ To install the Julia version and run its tests, from the repository root:
 
 ```
 julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+```
+
+The commands take the same options as in Python, except that `calibrate` and `build` take `.network.json` files as
+models; `julia --project=. -m NYLoadModel <command> --help` lists them. For example, to export the models trained under
+Getting Started and build with them:
+
+```
+uv run python scripts/export_networks.py models/baseline.pkl models/resstock_up01.pkl models/comstock_up32.pkl
+julia --project=. -m NYLoadModel build --temperature zonal_T2C_historical_1980_2019.csv --years 1980-2019 \
+    --series-dir <TIMESERIES_DIR> --config-dir <run>/config/load --baseline-model models/baseline.network.json \
+    --resstock-model models/resstock_up01.network.json --resstock-level 0.5 \
+    --comstock-model models/comstock_up32.network.json --comstock-level 0.25
 ```
 
 The scripts in `test/parity/` run the parity check. `write_python.py` writes synthetic inputs and the Python package's
@@ -259,6 +288,21 @@ Miner files, and the lines the two scripts print for them, must stay in the lab 
 ```
 uv run python test/parity/write_readers_python.py data <directory> [nyiso isone ieso ferc714 pjm]
 julia --project=. test/parity/compare_readers.jl data <directory>
+```
+
+For the NREL readers, `write_nrel_python.py` writes the hourly increases and county tables from the directory given to
+`scripts/make_county_increase.py`, and `compare_nrel.jl` stops with an error if a Julia table has different hours or
+counties or a value differs by more than 1e-6. For the build, `write_build_python.py` runs the Python build for the
+given weather years with a directory of models (`baseline.pkl` or `baseline_airport.pkl`, `resstock_up01.pkl` and
+`comstock_up32.pkl`, with the `.network.json` files that `scripts/export_networks.py` writes beside them), at
+residential level 0.5 and commercial level 0.25. `compare_build.jl` runs the same build in Julia with the exported
+networks, and stops with an error if a file has different rows, columns or labels or a value differs by more than 1e-6.
+
+```
+uv run python test/parity/write_nrel_python.py <NREL cache directory> <directory>
+julia --project=. test/parity/compare_nrel.jl <NREL cache directory> <directory>
+uv run python test/parity/write_build_python.py <temperature> <model directory> 2012,2016 <directory>
+julia --project=. test/parity/compare_build.jl <temperature> <model directory> 2012,2016 <directory>
 ```
 
 ## Getting Started
