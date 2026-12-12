@@ -28,8 +28,8 @@ const OFFSET_RE = r"(Z|[+-]\d\d:?\d\d)$"
 
 """A time as a UTC `DateTime`. A `DateTime`, a `Date` (at 00:00) and a string with no offset are taken as UTC; a
 `ZonedDateTime` and a string ending in an offset (`Z`, `+00:00`, `-0500`) are converted. Other date-time types are
-taken as UTC too: CSV.jl reads a time with no offset, such as 1980-01-01T00:00:00 in acorn-julia's files, as a
-`Durations.Timestamp`."""
+taken as UTC too, such as the `Durations.Timestamp` that CSV.jl 1.3 makes of a time with no offset
+(1980-01-01T00:00:00)."""
 utc(t::DateTime) = t
 utc(t::ZonedDateTime) = DateTime(astimezone(t, tz"UTC"))
 utc(t::Dates.AbstractDateTime) = DateTime(t)
