@@ -95,6 +95,21 @@ end
         @test inc.increase_MW ≈ fill(2.0, 3)
     end
 
+    @testset "features from the look-back rows equal those from the whole record" begin
+        temp = synthetic_temperature(2014:2015)
+        temp.A[5000:5010] .= NaN                               # a gap, which previous_mean skips
+        for times in (N.standard_hours(2015)[100:300], temp.time[3:50], temp.time[4990:5020])
+            whole = N.DataFrame("time" => temp.time, "T2C" => temp.A)
+            whole.T24 = N.previous_mean(whole).T2C
+            expected = N.at_times(whole, times)
+            got = N.building_features(temp.time, temp.A; times)
+            @test isequal(got.T2C, expected.T2C) && isequal(got.T24, expected.T24)
+            tin = N.temperature_inputs(temp)
+            @test isequal(Matrix(N.baseline_features(temp; times)[!, names(tin)[2:end]]),
+                          Matrix(N.at_times(tin, times)[!, 2:end]))
+        end
+    end
+
     @testset "target hours and file names" begin
         t = N.target_hours()
         @test length(t) == 8760 && first(t) == DateTime(2018, 1, 1, 5) && last(t) == DateTime(2019, 1, 1, 4)

@@ -32,8 +32,8 @@ of week and holidays are taken, and the holiday calendar.
 """
 function baseline_features(temp::AbstractDataFrame; times=nothing, year=:actual, calendar_year=nothing, zones=ZONES,
                            timezone::AbstractString=NY_TZ, holidays::AbstractString="US")
-    tin = temperature_inputs(temp; zones)
-    times = times === nothing ? tin.time : collect(times)
+    times = times === nothing ? collect(temp.time) : collect(times)
+    tin = temperature_inputs(lookback_rows(temp, times); zones)
     X = at_times(tin, times)
     cal_times = calendar_year === nothing ? times : same_position(times, calendar_year)
     cal = calendar_features(cal_times; timezone, holidays)
