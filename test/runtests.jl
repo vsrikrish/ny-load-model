@@ -137,7 +137,7 @@ end
             println(io, "2000-01-01T05:00:00-05:00,", join(1:11, ","))
         end
         @test M.read_zonal_temperature(wide).time == [DateTime(2000, 1, 1, 10)]
-        # times with no offset, as acorn-julia writes them, which CSV.jl does not read as strings
+        # times with no offset, which CSV.jl reads as Durations.Timestamp, not as strings
         for stamp in ("2000-01-01T05:00:00", "2000-01-01 05:00:00")
             open(wide, "w") do io
                 println(io, "time,", join(M.ZONES, ","))
